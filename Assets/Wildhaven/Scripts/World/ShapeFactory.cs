@@ -18,6 +18,10 @@ namespace Wildhaven
 
         public Mesh Cone {get;}
         public Mesh Gem {get;}
+        public Mesh Column {get;}
+        public Mesh Blade {get;}
+        /// <summary>The white material for meshes that carry their colours per vertex.</summary>
+        public Material VertexColored=>Material("#FFFFFF");
 
         public ShapeFactory()
         {
@@ -25,6 +29,8 @@ namespace Wildhaven
             if(shader==null)throw new InvalidOperationException(ShaderName+" shader is missing from Resources.");
             Cone=LowPolyMeshes.Cone();
             Gem=LowPolyMeshes.Gem();
+            Column=LowPolyMeshes.Prism(6,.7f);
+            Blade=LowPolyMeshes.Blade();
         }
 
         /// <summary>A Unity primitive. It only blocks movement when <paramref name="collider"/> is set.</summary>
@@ -79,12 +85,32 @@ namespace Wildhaven
             return color;
         }
 
+        /// <summary>
+        /// A colour for vertex data or shader globals. Unity converts material colours to linear
+        /// space itself but passes these through untouched, so the conversion is done here.
+        /// </summary>
+        public static Color Linear(string html){return Hex(html).linear;}
+
+        /// <summary>A scene object showing a ready-made mesh with per-vertex colours.</summary>
+        public MeshRenderer Show(Mesh mesh,string name,Transform parent,bool castShadows=true)
+        {
+            var holder=new GameObject(name);
+            holder.transform.SetParent(parent,false);
+            holder.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var renderer=holder.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial=VertexColored;
+            renderer.shadowCastingMode=castShadows?ShadowCastingMode.On:ShadowCastingMode.Off;
+            return renderer;
+        }
+
         public void Dispose()
         {
             foreach(var material in materials.Values)UnityEngine.Object.Destroy(material);
             materials.Clear();
             if(Cone!=null)UnityEngine.Object.Destroy(Cone);
             if(Gem!=null)UnityEngine.Object.Destroy(Gem);
+            if(Column!=null)UnityEngine.Object.Destroy(Column);
+            if(Blade!=null)UnityEngine.Object.Destroy(Blade);
         }
 
         static void Place(Transform shape,Transform parent,Vector3 position,Vector3 scale)

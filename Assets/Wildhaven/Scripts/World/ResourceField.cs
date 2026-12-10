@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Wildhaven
 {
     /// <summary>
-    /// All harvestable nodes of the world: builds trees, rocks and bushes and finds the one in reach.
+    /// All harvestable nodes of the world: places trees, rocks and bushes and finds the one in reach.
     /// Node ids are handed out in creation order and stored in saves, so the order nodes are added
     /// in must never change.
     /// </summary>
@@ -12,17 +12,19 @@ namespace Wildhaven
     {
         public const float HarvestReach=2.8f;
 
-        const string Trunk="#765039",PineDark="#386C49",PineLight="#4B8053",LeafLight="#83A24D",LeafDark="#6E9044";
-        const string Rock="#909B90",BushLeaf="#567847",Berry="#82608D";
+        // How far the crosshair may be off a node's aim point and still count as aiming at it.
+        const float AimTolerance=1.15f;
 
         readonly List<ResourceNode> nodes=new List<ResourceNode>();
         readonly ShapeFactory shapes;
+        readonly Flora flora;
         readonly Transform parent;
         readonly SurvivalRules rules;
 
-        public ResourceField(ShapeFactory shapes,Transform parent,SurvivalRules rules)
+        public ResourceField(ShapeFactory shapes,Flora flora,Transform parent,SurvivalRules rules)
         {
             this.shapes=shapes;
+            this.flora=flora;
             this.parent=parent;
             this.rules=rules;
         }
@@ -34,76 +36,67 @@ namespace Wildhaven
             float bestSquared=reach*reach;
             foreach(var node in nodes)
             {
-                if(!node.gameObject.activeSelf)continue;
+                if(!node.Available)continue;
                 float squared=(position-node.transform.position).sqrMagnitude;
                 if(squared<bestSquared){bestSquared=squared;best=node;}
             }
             return best;
         }
 
-        public void AddTree(Vector3 position,bool pine,System.Random random)
+        /// <summary>
+        /// The node the view ray points at, among those the survivor can reach, or null.
+        /// Deliberately forgiving: it picks the reachable node nearest to the ray rather than
+        /// requiring a pixel-perfect hit on a thin trunk.
+        /// </summary>
+        public ResourceNode Aimed(Ray view,Vector3 survivor,float reach=HarvestReach)
         {
-            var root=AddNode(position,ResourceKind.Wood);
-            float height=random.Range(4.3f,6.1f);
-            shapes.Primitive(PrimitiveType.Cylinder,root,new Vector3(0,height*.4f,0),new Vector3(.5f,height*.4f,.5f),Trunk);
-            var trunk=root.gameObject.AddComponent<CapsuleCollider>();
-            trunk.center=new Vector3(0,height*.4f,0);
-            trunk.height=height*.8f;
-            trunk.radius=.33f;
-
-            if(pine)
+            ResourceNode best=null;
+            float bestOffset=AimTolerance;
+            foreach(var node in nodes)
             {
-                for(int tier=0;tier<4;tier++)
-                {
-                    float width=3.9f-tier*.65f;
-                    shapes.Detail(shapes.Cone,root,new Vector3(0,2.5f+tier*.95f,0),new Vector3(width,2.6f,width),tier%2==0?PineDark:PineLight);
-                }
-                return;
+                if(!node.Available)continue;
+                Vector3 flat=node.transform.position-survivor;
+                flat.y=0;
+                if(flat.sqrMagnitude>reach*reach)continue;
+
+                Vector3 toAim=node.AimPoint-view.origin;
+                float along=Vector3.Dot(toAim,view.direction);
+                if(along<=0)continue;
+                float offset=(toAim-view.direction*along).magnitude;
+                if(offset<bestOffset){bestOffset=offset;best=node;}
             }
-            for(int blob=0;blob<5;blob++)
-            {
-                var offset=new Vector3(Mathf.Sin(blob*2.2f)*1.1f,height+Mathf.Cos(blob)*.6f,Mathf.Cos(blob*2.2f)*1.1f);
-                shapes.Detail(shapes.Gem,root,offset,Vector3.one*random.Range(1.75f,2.25f),blob%2==0?LeafLight:LeafDark);
-            }
+            return best;
         }
 
-        public void AddRock(Vector3 position)
+        public void AddTree(Vector3 position,Prop[] variants,System.Random random)
         {
-            var root=AddNode(position,ResourceKind.Stone);
-            shapes.Detail(shapes.Gem,root,new Vector3(0,.42f,0),new Vector3(1.2f,.8f,.9f),Rock);
-            var body=root.gameObject.AddComponent<SphereCollider>();
-            body.center=Vector3.up*.35f;
-            body.radius=.65f;
+            AddNode(position,ResourceKind.Wood,random.Pick(variants),random,.85f,1.25f);
         }
 
-        public void AddBush(Vector3 position)
+        public void AddRock(Vector3 position,System.Random random)
         {
-            var root=AddNode(position,ResourceKind.Berries);
-            shapes.Detail(shapes.Gem,root,new Vector3(0,.65f,0),new Vector3(1,.9f,1),BushLeaf);
-            for(int i=0;i<10;i++)
-            {
-                var offset=new Vector3(Mathf.Sin(i*2.4f)*.76f,.65f+(i%3)*.22f,Mathf.Cos(i*2.4f)*.76f);
-                shapes.Detail(shapes.Gem,root,offset,Vector3.one*.11f,Berry);
-            }
+            AddNode(position,ResourceKind.Stone,random.Pick(flora.Rocks),random,.8f,1.3f);
         }
 
-        /// <summary>Hides a node once it has been hit as often as its kind allows.</summary>
-        public void RefreshDepletion(ResourceNode node)
+        public void AddBush(Vector3 position,System.Random random)
         {
-            node.gameObject.SetActive(rules.Hits(node.Id)<node.MaxHits);
+            AddNode(position,ResourceKind.Berries,random.Pick(flora.Bushes),random,.9f,1.2f);
         }
 
-        Transform AddNode(Vector3 position,ResourceKind kind)
+        public bool IsDepleted(ResourceNode node){return rules.Hits(node.Id)>=node.MaxHits;}
+
+        void AddNode(Vector3 position,ResourceKind kind,Prop prop,System.Random random,float minScale,float maxScale)
         {
             int id=nodes.Count;
-            var root=new GameObject(kind+" "+id);
-            root.transform.SetParent(parent);
-            root.transform.position=position;
-            var node=root.AddComponent<ResourceNode>();
-            node.Initialize(id,kind);
+            float scale=random.Range(minScale,maxScale);
+            // Every instance is turned and sized a little differently so the shared meshes do not repeat visibly.
+            var root=prop.Place(shapes,kind+" "+id,parent,position,random.Range(0,360),scale);
+
+            var node=root.gameObject.AddComponent<ResourceNode>();
+            node.Initialize(id,kind,prop.AimHeight*scale,prop.WobbleDegrees,prop.ChipColor);
             nodes.Add(node);
-            RefreshDepletion(node);
-            return root.transform;
+            // Nodes used up in an earlier session stay gone.
+            root.gameObject.SetActive(!IsDepleted(node));
         }
     }
 }

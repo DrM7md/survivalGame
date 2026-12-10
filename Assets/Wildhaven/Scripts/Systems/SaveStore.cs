@@ -10,7 +10,8 @@ namespace Wildhaven
     /// </summary>
     public sealed class SaveStore
     {
-        const string FileName="wildhaven-v1.json",BackupSuffix=".bak",TempSuffix=".tmp",CorruptSuffix=".corrupt-";
+        // The island replaced the first world, so its saves live in a new file and the old one is left alone.
+        const string FileName="wildhaven-island.json",BackupSuffix=".bak",TempSuffix=".tmp",CorruptSuffix=".corrupt-";
 
         readonly string path;
         bool canWrite=true;

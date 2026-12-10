@@ -1,1 +1,13 @@
-{"name":"Wildhaven.Editor","rootNamespace":"Wildhaven.Editor","references":["Wildhaven.Runtime"],"includePlatforms":["Editor"],"autoReferenced":true}
+{
+  "name": "Wildhaven.Editor",
+  "rootNamespace": "Wildhaven.Editor",
+  "references": [
+    "Wildhaven.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}

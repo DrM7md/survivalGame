@@ -1,1 +1,9 @@
-{"name":"Wildhaven.Runtime","rootNamespace":"Wildhaven","references":[],"autoReferenced":true}
+{
+  "name": "Wildhaven.Runtime",
+  "rootNamespace": "Wildhaven",
+  "references": [
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "autoReferenced": true
+}

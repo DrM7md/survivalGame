@@ -10,7 +10,7 @@ namespace Wildhaven
         const int WindSeconds=8,WindSeed=95;
 
         AudioSource effects,ambience;
-        AudioClip chop,build,eat,success,wind;
+        AudioClip chop,fall,build,eat,success,wind;
 
         public void Initialize()
         {
@@ -18,6 +18,7 @@ namespace Wildhaven
             ambience=AddSource(AmbienceVolume,true);
 
             chop=Tone("Wood knock",155,.12f,.45f);
+            fall=Tone("Timber",82,.5f,.55f);
             build=Tone("Building",340,.22f,.2f);
             eat=Tone("Berries",620,.11f,.08f);
             success=Tone("Journey complete",523,.6f,.03f);
@@ -28,13 +29,15 @@ namespace Wildhaven
         }
 
         public void Play(Tool tool){effects.PlayOneShot(tool==Tool.Axe?chop:build);}
+        /// <summary>The heavier thud of a resource being used up.</summary>
+        public void Fall(){effects.PlayOneShot(fall);}
         public void Eat(){effects.PlayOneShot(eat);}
         public void Complete(){effects.PlayOneShot(success);}
         public void Mute(bool muted){AudioListener.volume=muted?0:1;}
 
         void OnDestroy()
         {
-            foreach(var clip in new[]{chop,build,eat,success,wind})
+            foreach(var clip in new[]{chop,fall,build,eat,success,wind})
                 if(clip!=null)Destroy(clip);
             AudioListener.volume=1;
         }

@@ -48,7 +48,6 @@ namespace Wildhaven.Localization
         SaveRecovered,
         SaveFailed,
         Won,
-        ComeCloser,
         Rest,
         Gained,
         FireSpace,

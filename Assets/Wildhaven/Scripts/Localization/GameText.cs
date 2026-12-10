@@ -29,8 +29,8 @@ namespace Wildhaven.Localization
                 "حكايتك تبدأ في البرية",
                 "Your story begins in the wild");
             Add(TextId.Welcome,
-                "مرحبًا بك في وادي الصنوبر",
-                "Welcome to Pine Valley");
+                "مرحبًا بك في الجزيرة",
+                "Welcome to the island");
             Add(TextId.MenuTitle,
                 "عالم هادئ. مغامرتك أنت.",
                 "A quiet world. Your adventure.");
@@ -98,8 +98,8 @@ namespace Wildhaven.Localization
                 "انجُ حتى اليوم الثاني",
                 "Survive until day two");
             Add(TextId.Location,
-                "وادي الصنوبر · أرض المغامرة",
-                "Pine Valley · Land of adventure");
+                "الجزيرة · أرض المغامرة",
+                "The Island · Land of adventure");
             Add(TextId.Wood,
                 "خشب",
                 "Wood");
@@ -160,9 +160,6 @@ namespace Wildhaven.Localization
             Add(TextId.Won,
                 "نجوت من ليلتك الأولى! المأوى والنار جاهزان. يمكنك مواصلة الاستكشاف.",
                 "You survived your first night! Shelter and fire are ready. Feel free to keep exploring.");
-            Add(TextId.ComeCloser,
-                "اقترب من شجرة أو صخرة أو شجيرة توت.",
-                "Move closer to a tree, a rock or a berry bush.");
             Add(TextId.Rest,
                 "طاقتك منخفضة. توقف قليلًا لاستعادتها.",
                 "Your stamina is low. Stop for a moment to recover.");

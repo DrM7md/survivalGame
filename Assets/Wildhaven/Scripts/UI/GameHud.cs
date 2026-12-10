@@ -17,7 +17,7 @@ namespace Wildhaven
 
         GameSession game;
         PanelSettings panel;
-        VisualElement root,safe,hud,menu,toast,stick;
+        VisualElement root,safe,hud,menu,toast,stick,crosshair;
         Label health,hunger,stamina,wood,stone,berries,day,objective,hint,toastLabel,menuTitle,menuBody;
         VisualElement healthFill,hungerFill,staminaFill;
         Button resume,restart,mute;
@@ -71,6 +71,8 @@ namespace Wildhaven
             BuildTopBar();
             BuildStatusPanels();
             BuildToolbar();
+            crosshair=Element("crosshair",hud);
+            crosshair.pickingMode=PickingMode.Ignore;
             BuildTouchControls();
             BuildToast();
             BuildMenu();
@@ -260,6 +262,9 @@ namespace Wildhaven
         }
 
         static string Goal(bool done,string text){return (done?"✓ ":"○ ")+text;}
+
+        /// <summary>Lights up the crosshair while something harvestable is under it.</summary>
+        public void SetAiming(bool onTarget){crosshair.EnableInClassList("on-target",onTarget);}
 
         public void SetHint(TextId? text)
         {

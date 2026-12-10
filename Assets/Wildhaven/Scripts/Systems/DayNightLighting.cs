@@ -3,50 +3,91 @@ using UnityEngine.Rendering;
 
 namespace Wildhaven
 {
-    /// <summary>Owns the sun and drives sun, ambient light, fog and sky colour from the game clock.</summary>
+    /// <summary>
+    /// Owns the sun, the moon and the sky, and drives all of the world's light from the game
+    /// clock: direct light, the ambient colours the shaders read, the sky gradient and the fog.
+    /// </summary>
     public sealed class DayNightLighting
     {
-        const float SunriseHour=6,DaylightHours=12,SunYaw=-32;
-        const float NightIntensity=.13f,NoonIntensity=1.25f,FogDensity=.012f;
-        static readonly Color NightSun=new Color(.45f,.57f,.76f),DaySun=new Color(1,.94f,.79f);
-        static readonly Color NightAmbient=new Color(.19f,.25f,.32f),DayAmbient=new Color(.65f,.73f,.61f);
-        static readonly Color NightSky=new Color(.08f,.14f,.21f);
+        const string SkyShaderName="WildhavenSky";
+        const float SunriseHour=6,SunYaw=-32;
+        const float NoonIntensity=1.25f,MoonIntensity=.3f,FogDensity=.0034f;
+        // The sun counts as low, and the light turns golden, within this height of the horizon.
+        const float GoldenBand=.32f;
 
-        readonly Light sun;
-        readonly Camera view;
-        readonly Color daySky;
+        static readonly Color DaySun=new Color(1,.95f,.84f),GoldenSun=new Color(1,.62f,.34f),Moon=new Color(.55f,.68f,.95f);
+        static readonly Color DayZenith=new Color(.24f,.52f,.86f),NightZenith=new Color(.02f,.04f,.10f);
+        static readonly Color DayHorizon=new Color(.72f,.86f,.92f),NightHorizon=new Color(.06f,.10f,.17f),GoldenHorizon=new Color(.98f,.66f,.42f);
+        static readonly Color DayAmbientSky=new Color(.50f,.60f,.70f),NightAmbientSky=new Color(.14f,.19f,.31f);
+        static readonly Color DayAmbientGround=new Color(.34f,.36f,.28f),NightAmbientGround=new Color(.07f,.09f,.13f);
 
-        public DayNightLighting(Camera view,Color daySky)
+        static readonly int AmbientSky=Shader.PropertyToID("_WildAmbientSky"),AmbientGround=Shader.PropertyToID("_WildAmbientGround");
+        static readonly int SkyZenith=Shader.PropertyToID("_WildSkyZenith"),SkyHorizon=Shader.PropertyToID("_WildSkyHorizon");
+        static readonly int SunColor=Shader.PropertyToID("_WildSunColor"),SunDirection=Shader.PropertyToID("_WildSunDirection");
+        static readonly int MoonDirection=Shader.PropertyToID("_WildMoonDirection");
+
+        readonly Light light;
+        readonly Material sky;
+
+        public DayNightLighting()
         {
-            this.view=view;
-            this.daySky=daySky;
+            light=new GameObject("Sun and moon").AddComponent<Light>();
+            light.type=LightType.Directional;
+            light.shadows=LightShadows.Soft;
+            light.shadowStrength=.8f;
 
-            sun=new GameObject("Sun").AddComponent<Light>();
-            sun.type=LightType.Directional;
-            sun.shadows=LightShadows.Soft;
-            sun.shadowStrength=.7f;
-
-            RenderSettings.skybox=null;
+            var shader=Resources.Load<Shader>(SkyShaderName);
+            if(shader==null)throw new System.InvalidOperationException(SkyShaderName+" shader is missing from Resources.");
+            sky=new Material(shader);
+            RenderSettings.skybox=sky;
+            RenderSettings.sun=light;
             RenderSettings.fog=true;
             RenderSettings.fogMode=FogMode.ExponentialSquared;
             RenderSettings.fogDensity=FogDensity;
             RenderSettings.ambientMode=AmbientMode.Flat;
         }
 
+        public void Dispose(){Object.Destroy(sky);}
+
         public void Apply(float minuteOfDay)
         {
             float hour=minuteOfDay/60;
-            // 0 at night, rising to 1 at noon.
-            float daylight=Mathf.Clamp01(Mathf.Sin((hour-SunriseHour)/DaylightHours*Mathf.PI));
+            Vector3 towardsSun=-(Quaternion.Euler((hour-SunriseHour)/24*360,SunYaw,0)*Vector3.forward);
+            float height=towardsSun.y;
+            // 0 at night, 1 in full daylight, and how close the sun is to the horizon.
+            float day=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.12f,.22f,height));
+            float golden=Mathf.Clamp01(1-Mathf.Abs(height-.04f)/GoldenBand);
 
-            sun.transform.rotation=Quaternion.Euler((hour-SunriseHour)/24*360,SunYaw,0);
-            sun.intensity=Mathf.Lerp(NightIntensity,NoonIntensity,daylight);
-            sun.color=Color.Lerp(NightSun,DaySun,daylight);
-            RenderSettings.ambientLight=Color.Lerp(NightAmbient,DayAmbient,daylight);
+            ApplyDirectLight(towardsSun,height,golden);
 
-            Color sky=Color.Lerp(NightSky,daySky,daylight);
-            RenderSettings.fogColor=sky;
-            view.backgroundColor=sky;
+            Color horizon=Color.Lerp(Color.Lerp(NightHorizon,DayHorizon,day),GoldenHorizon,golden*.7f);
+            Color zenith=Color.Lerp(NightZenith,DayZenith,day);
+            Color ambientSky=Color.Lerp(Color.Lerp(NightAmbientSky,DayAmbientSky,day),GoldenHorizon,golden*.18f);
+            Color ambientGround=Color.Lerp(NightAmbientGround,DayAmbientGround,day);
+            Color sunDisc=Color.Lerp(DaySun,GoldenSun,golden)*Mathf.Clamp01(height*6+.6f)*2;
+
+            Shader.SetGlobalVector(AmbientSky,ambientSky.linear);
+            Shader.SetGlobalVector(AmbientGround,ambientGround.linear);
+            Shader.SetGlobalVector(SkyHorizon,horizon.linear);
+            Color zenithLinear=zenith.linear;
+            // The spare channel tells the sky shader how much night there is, for the stars.
+            Shader.SetGlobalVector(SkyZenith,new Vector4(zenithLinear.r,zenithLinear.g,zenithLinear.b,1-day));
+            Shader.SetGlobalVector(SunColor,sunDisc.linear);
+            Shader.SetGlobalVector(SunDirection,towardsSun);
+            Shader.SetGlobalVector(MoonDirection,-towardsSun);
+            RenderSettings.fogColor=horizon;
+            RenderSettings.ambientLight=ambientSky;
+        }
+
+        // One light does both jobs: it is the sun while the sun is up and the moon otherwise.
+        // It fades to nothing at the changeover, so the swap is never seen.
+        void ApplyDirectLight(Vector3 towardsSun,float height,float golden)
+        {
+            bool sunUp=height>0;
+            float strength=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.02f,.3f,Mathf.Abs(height)));
+            light.transform.rotation=Quaternion.LookRotation(sunUp?-towardsSun:towardsSun);
+            light.intensity=strength*(sunUp?NoonIntensity:MoonIntensity);
+            light.color=sunUp?Color.Lerp(DaySun,GoldenSun,golden):Moon;
         }
     }
 }

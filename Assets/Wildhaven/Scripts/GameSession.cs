@@ -14,7 +14,7 @@ namespace Wildhaven
         const float HudRefreshSeconds=.15f;
 
         SurvivalRules rules;
-        ForestWorld world;
+        IslandWorld world;
         SurvivorPawn survivor;
         OrbitCamera orbit;
         GameHud hud;
@@ -87,7 +87,7 @@ namespace Wildhaven
             rules=new SurvivalRules(data);
             wonAnnounced=rules.Won;
 
-            world=new GameObject("Pine Valley").AddComponent<ForestWorld>();
+            world=new GameObject("Island").AddComponent<IslandWorld>();
             world.Generate(rules);
             survivor=new GameObject("Survivor").AddComponent<SurvivorPawn>();
             survivor.Initialize(world.Shapes,data);
@@ -98,7 +98,8 @@ namespace Wildhaven
             orbit=cameraObject.AddComponent<OrbitCamera>();
             orbit.Initialize(survivor.transform);
 
-            lighting=new DayNightLighting(view,world.SkyColor);
+            RenderSetup.Apply(view,Application.isMobilePlatform);
+            lighting=new DayNightLighting();
             lighting.Apply(rules.MinuteOfDay);
             sound=gameObject.AddComponent<ForestAudio>();
             sound.Initialize();
@@ -107,7 +108,7 @@ namespace Wildhaven
             // initialised once the actions exist.
             hud=new GameObject("HUD").AddComponent<GameHud>();
             saver=new AutoSaver(store,rules,survivor.transform,()=>hud.Toast(TextId.SaveFailed));
-            actions=new SurvivorActions(rules,world,survivor,hud,sound,saver.SaveNow);
+            actions=new SurvivorActions(rules,world,survivor,hud,sound,saver.SaveNow,orbit.Shake);
             hud.Initialize(this);
 
             if(!string.IsNullOrEmpty(store.Warning))hud.Toast(TextId.SaveRecovered);
@@ -122,8 +123,6 @@ namespace Wildhaven
             Screen.sleepTimeout=SleepTimeout.NeverSleep;
             if(mobile)Screen.orientation=ScreenOrientation.LandscapeLeft;
             QualitySettings.vSyncCount=mobile?0:1;
-            QualitySettings.shadowDistance=mobile?28:55;
-            QualitySettings.shadows=ShadowQuality.HardOnly;
         }
 
         static SaveData LoadOrStartNew(SaveStore store)
@@ -152,7 +151,9 @@ namespace Wildhaven
             bool sheltered=rules.ShelterComplete&&world.Shelter.Contains(position);
             rules.Tick(deltaTime,running,warm,sheltered);
 
+            actions.Tick(orbit.AimRay);
             HandleActions();
+            hud.SetAiming(actions.Target!=null);
             world.Fires.Animate(Time.time);
             lighting.Apply(rules.MinuteOfDay);
             hud.UpdateStick(input);

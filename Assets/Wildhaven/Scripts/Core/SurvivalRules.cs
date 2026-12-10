@@ -149,8 +149,8 @@ namespace Wildhaven
             data.hunger=Safe(data.hunger,Balance.StartHunger,0,Balance.MaxVital);
             data.stamina=Safe(data.stamina,Balance.MaxVital,0,Balance.MaxVital);
             data.minutes=Safe(data.minutes,Balance.StartMinutes,0,Balance.MaxMinutes);
-            data.x=Safe(data.x,1,-Balance.WorldLimit,Balance.WorldLimit);
-            data.z=Safe(data.z,4,-Balance.WorldLimit,Balance.WorldLimit);
+            data.x=Safe(data.x,IslandShape.SpawnX,-Balance.WorldLimit,Balance.WorldLimit);
+            data.z=Safe(data.z,IslandShape.SpawnZ,-Balance.WorldLimit,Balance.WorldLimit);
             data.yaw=Safe(data.yaw,0,-3600,3600);
 
             if(data.resources==null)data.resources=new List<ResourceRecord>();

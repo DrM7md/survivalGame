@@ -6,9 +6,8 @@ namespace Wildhaven
     /// </summary>
     public static class Balance
     {
-        // World bounds, in metres from the centre.
-        public const float WorldLimit=65;
-        public const float WalkLimit=64;
+        // World bounds, in metres from the centre: the square the island sits in.
+        public const float WorldLimit=IslandShape.HalfSize;
 
         // Clock. One game day lasts three real minutes.
         public const float MinutesPerDay=1440;

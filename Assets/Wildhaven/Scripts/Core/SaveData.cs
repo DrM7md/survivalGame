@@ -29,7 +29,7 @@ namespace Wildhaven
         public int version=CurrentVersion;
         public int wood=Balance.StartWood,stone=Balance.StartStone,berries=Balance.StartBerries,pieces,totalWood;
         public float health=Balance.MaxVital,hunger=Balance.StartHunger,stamina=Balance.MaxVital,minutes=Balance.StartMinutes;
-        public float x=1,z=4,yaw;
+        public float x=IslandShape.SpawnX,z=IslandShape.SpawnZ,yaw;
         public bool won;
         public List<ResourceRecord> resources=new List<ResourceRecord>();
         public List<FireRecord> fires=new List<FireRecord>();

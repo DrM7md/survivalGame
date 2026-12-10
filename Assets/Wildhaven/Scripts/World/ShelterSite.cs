@@ -44,12 +44,7 @@ namespace Wildhaven
         public bool BlocksFire(Vector3 point){return WithinSquare(point,2.8f);}
 
         /// <summary>The trampled patch where no grass grows.</summary>
-        public bool InClearing(Vector3 point)
-        {
-            // Literal bounds on purpose: world generation skips random draws here, so a
-            // rounding difference would reshuffle the whole meadow.
-            return Mathf.Abs(point.x)<2.2f&&point.z>-5.3f&&point.z<-.7f;
-        }
+        public bool InClearing(Vector3 point){return WithinSquare(point,2.4f);}
 
         bool WithinSquare(Vector3 point,float halfSize)
         {

@@ -9,6 +9,7 @@ namespace Wildhaven
         // How fast the velocity may change (m/s²): starting, stopping and while airborne.
         const float StartGrip=30,StopGrip=38,AirGrip=9;
         const float Gravity=18,MaxFallSpeed=20,GroundedPull=2,JumpSpeed=6.4f;
+        const float SpawnClearance=.15f,SlopeLimitDegrees=50;
         const float TurnRate=12,WalkCadence=9,RunCadence=13,AxeSwingRate=4;
 
         CharacterController controller;
@@ -18,7 +19,10 @@ namespace Wildhaven
 
         public void Initialize(ShapeFactory shapes,SaveData data)
         {
-            transform.position=new Vector3(data.x,.3f,data.z);
+            // A saved spot that is no longer standable (the island changed) falls back to the beach.
+            float x=data.x,z=data.z;
+            if(!IslandShape.CanStand(x,z)){x=IslandShape.SpawnX;z=IslandShape.SpawnZ;}
+            transform.position=new Vector3(x,IslandShape.Height(x,z)+SpawnClearance,z);
             transform.rotation=Quaternion.Euler(0,data.yaw,0);
             controller=gameObject.AddComponent<CharacterController>();
             controller.height=1.95f;
@@ -26,6 +30,7 @@ namespace Wildhaven
             controller.center=new Vector3(0,1,0);
             controller.stepOffset=.3f;
             controller.skinWidth=.04f;
+            controller.slopeLimit=SlopeLimitDegrees;
             model=new SurvivorModel(shapes,transform);
         }
 
@@ -40,7 +45,7 @@ namespace Wildhaven
             // Ease toward the wanted speed; less grip in the air, quicker stop than start.
             float grip=!grounded?AirGrip:moving?StartGrip:StopGrip;
             velocity=Vector3.MoveTowards(velocity,direction*(running?RunSpeed:WalkSpeed),grip*deltaTime);
-            StopAtWorldEdge(deltaTime);
+            StayOutOfDeepWater(deltaTime);
 
             if(grounded&&verticalSpeed<0)verticalSpeed=-GroundedPull;
             if(grounded&&jump)verticalSpeed=JumpSpeed;
@@ -60,14 +65,26 @@ namespace Wildhaven
             return running;
         }
 
-        void StopAtWorldEdge(float deltaTime)
+        // The sea is the edge of the world: wading is fine, going deeper is refused. Movement
+        // along the shore is kept, so the survivor slides along the waterline instead of sticking.
+        void StayOutOfDeepWater(float deltaTime)
         {
-            Vector3 next=transform.position+velocity*deltaTime;
-            if(Mathf.Abs(next.x)>Balance.WalkLimit)velocity.x=0;
-            if(Mathf.Abs(next.z)>Balance.WalkLimit)velocity.z=0;
+            Vector3 here=transform.position,next=here+velocity*deltaTime;
+            if(IslandShape.CanStand(next.x,next.z))return;
+            if(IslandShape.CanStand(next.x,here.z))velocity.z=0;
+            else if(IslandShape.CanStand(here.x,next.z))velocity.x=0;
+            else velocity=Vector3.zero;
         }
 
         public void SwingAxe(){swing=1;}
+
+        /// <summary>Turns at once to look at a point on the ground plane.</summary>
+        public void Face(Vector3 point)
+        {
+            Vector3 direction=point-transform.position;
+            direction.y=0;
+            if(direction.sqrMagnitude>.0001f)transform.rotation=Quaternion.LookRotation(direction);
+        }
 
         public void Teleport(Vector3 position)
         {

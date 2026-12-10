@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using Wildhaven;
@@ -34,6 +34,15 @@ var tired=new SurvivalRules(new SaveData{stamina=3});Check(!tired.TryHarvest(Res
 tired.Tick(.25f,false,false,false);tired.Tick(.25f,false,false,false);Check(tired.TryHarvest(ResourceKind.Wood),"Rest restores stamina for harvesting");
 var sanitized=new SurvivalRules(new SaveData{pieces=90,wood=-8,health=float.NaN,hunger=float.PositiveInfinity,x=float.NaN,minutes=-1});
 Check(sanitized.Pieces==6&&sanitized.Wood==0&&sanitized.Health==100&&sanitized.Hunger==85&&sanitized.Minutes==0,"Invalid numeric save data is sanitized");
+// ---------- The island ----------
+Check(IslandShape.Height(IslandShape.SpawnX,IslandShape.SpawnZ)>0.3f&&IslandShape.BiomeAt(IslandShape.SpawnX,IslandShape.SpawnZ)==Biome.Beach,"A new journey starts on a dry beach");
+Check(IslandShape.CanStand(IslandShape.SpawnX,IslandShape.SpawnZ)&&IslandShape.CanStand(IslandShape.CampX,IslandShape.CampZ),"Spawn and camp are standable");
+Check(MathF.Abs(IslandShape.Height(IslandShape.CampX+3,IslandShape.CampZ-3)-IslandShape.CampHeight)<0.01f&&IslandShape.CampHeight>1.7f,"The camp plot is level and above the beach");
+{bool ringed=true;for(int i=-190;i<=190;i+=5)ringed&=IslandShape.Height(i,-190)<0&&IslandShape.Height(i,190)<0&&IslandShape.Height(-190,i)<0&&IslandShape.Height(190,i)<0;Check(ringed,"The sea surrounds the island on every side");}
+Check(!IslandShape.CanStand(0,-191)&&!IslandShape.CanStand(500,0),"Deep water and the world edge cannot be walked on");
+{float highest=0;int land=0,total=0;for(int x=-190;x<=190;x+=4)for(int z=-190;z<=190;z+=4){float h=IslandShape.Height(x,z);highest=MathF.Max(highest,h);total++;if(h>0)land++;}
+Check(highest>35&&highest<80,"The mountain rises well above the hills ("+highest+" m)");Check(land>total/5&&land<total*3/5,"Land covers a sensible share of the map ("+land*100/total+"%)");}
+Check(IslandShape.Height(12.5f,-40.25f)==IslandShape.Height(12.5f,-40.25f)&&Noise.Value(3.7f,9.1f,5)>=0&&Noise.Value(3.7f,9.1f,5)<=1,"Terrain noise is repeatable and bounded");
 Check(sanitized.Capture(1,2,3).version==1,"Save schema is explicitly versioned");
 bool rejected=false;try{new SurvivalRules(new SaveData{version=99});}catch(ArgumentException){rejected=true;}Check(rejected,"Unknown save versions are rejected");
 var limits=new SurvivalRules(new SaveData{wood=100,stone=100});for(int i=0;i<6;i++)Check(limits.TryFire(i*3,4),"Create permitted campfire "+(i+1));
