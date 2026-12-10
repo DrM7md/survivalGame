@@ -15,7 +15,7 @@ args+=['-r:'+str(p) for p in references.glob('*.dll')]
 for name in ['Microsoft.CodeAnalysis','Microsoft.CodeAnalysis.CSharp']:
     args+=['-r:'+str(roslyn/(name+'.dll'))]
     shutil.copy2(roslyn/(name+'.dll'),bin/(name+'.dll'))
-args+=[str(root/'Tests/Program.cs'),str(root/'Assets/Wildhaven/Scripts/SurvivalRules.cs')]
+args+=[str(root/'Tests/Program.cs')]+[str(p) for p in sorted((root/'Assets/Wildhaven/Scripts/Core').glob('*.cs'))]+[str(root/'Assets/Wildhaven/Scripts/Localization/ArabicShaper.cs')]
 response=bin/'compile.rsp';response.write_text('\n'.join('"'+a+'"' for a in args))
 subprocess.run([str(sdk/'dotnet'),str(roslyn/'csc.dll'),'@'+str(response)],check=True)
 (bin/'RulesChecks.runtimeconfig.json').write_text(json.dumps({'runtimeOptions':{'tfm':'net8.0','framework':{'name':'Microsoft.NETCore.App','version':'8.0.0'}}}))

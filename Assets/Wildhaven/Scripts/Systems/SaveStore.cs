@@ -1,0 +1,81 @@
+using System;
+using System.IO;
+using UnityEngine;
+
+namespace Wildhaven
+{
+    /// <summary>
+    /// Reads and writes the save file. Writes go through a temp file and keep a backup, and a
+    /// damaged save is copied aside rather than overwritten, so progress is never silently lost.
+    /// </summary>
+    public sealed class SaveStore
+    {
+        const string FileName="wildhaven-v1.json",BackupSuffix=".bak",TempSuffix=".tmp",CorruptSuffix=".corrupt-";
+
+        readonly string path;
+        bool canWrite=true;
+
+        /// <summary>Why the last load or save went wrong, or null.</summary>
+        public string Warning {get;private set;}
+
+        public SaveStore(string directory)
+        {
+            path=Path.Combine(directory,FileName);
+        }
+
+        public SaveData Load()
+        {
+            Warning=null;
+            if(!File.Exists(path))return new SaveData();
+            try
+            {
+                return Read(path);
+            }
+            catch(Exception error)
+            {
+                Warning="Save damaged; recovered backup or started a new journey. "+error.Message;
+                PreserveDamagedFile();
+                try{return Read(path+BackupSuffix);}
+                catch(Exception){return new SaveData();}
+            }
+        }
+
+        public bool Save(SaveData data)
+        {
+            // Never overwrite an unreadable save that could not be copied aside.
+            if(!canWrite)return false;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                string temp=path+TempSuffix;
+                File.WriteAllText(temp,JsonUtility.ToJson(data,true));
+                // Swap files only after a complete write; the backup survives an interrupted swap.
+                if(File.Exists(path))
+                {
+                    File.Copy(path,path+BackupSuffix,true);
+                    File.Delete(path);
+                }
+                File.Move(temp,path);
+                return true;
+            }
+            catch(Exception error)
+            {
+                Warning="Could not save progress: "+error.Message;
+                return false;
+            }
+        }
+
+        void PreserveDamagedFile()
+        {
+            try{File.Copy(path,path+CorruptSuffix+DateTime.UtcNow.Ticks,false);}
+            catch(Exception){canWrite=false;}
+        }
+
+        static SaveData Read(string file)
+        {
+            var data=JsonUtility.FromJson<SaveData>(File.ReadAllText(file));
+            if(data==null||data.version!=SaveData.CurrentVersion)throw new InvalidDataException("Unsupported save format");
+            return data;
+        }
+    }
+}

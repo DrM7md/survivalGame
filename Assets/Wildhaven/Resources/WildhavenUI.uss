@@ -3,27 +3,28 @@
 .top { position: absolute; left: 30px; right: 30px; top: 22px; flex-direction: row; justify-content: space-between; align-items: flex-start; }
 .card { background-color: rgba(31,51,40,0.94); border-top-width: 1px; border-right-width: 1px; border-bottom-width: 1px; border-left-width: 1px; border-top-color: rgba(219,203,155,0.3); border-right-color: rgba(219,203,155,0.3); border-bottom-color: rgba(219,203,155,0.3); border-left-color: rgba(219,203,155,0.3); border-top-left-radius: 14px; border-top-right-radius: 14px; border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; }
 .brand { font-size: 28px; -unity-font-style: bold; letter-spacing: 4px; }
-.tagline { font-size: 12px; letter-spacing: 0; -unity-font-style: normal; color: rgb(222,216,186); }
+.brand-block { align-items: flex-start; }
+.tagline { font-size: 12px; margin-top: -16px; letter-spacing: 0; -unity-font-style: normal; color: rgb(222,216,186); }
 .time { padding: 10px 16px; flex-direction: row; align-items: center; }
 .day { font-size: 17px; }
 .small-button { background-color: rgba(255,255,255,0.06); color: rgb(232,215,169); border-width: 0; margin-left: 13px; padding: 7px 10px; font-size: 14px; }
 .vitals { position: absolute; top: 115px; left: 30px; width: 205px; padding: 13px 17px; }
 .vital { margin-bottom: 10px; }
-.vital-label { font-size: 12px; -unity-text-align: middle-right; margin-bottom: 3px; }
+.vital-label { font-size: 12px; margin-bottom: 3px; }
 .track { height: 7px; background-color: rgb(62,79,62); border-radius: 4px; overflow: hidden; }
 .fill { height: 7px; border-radius: 4px; }
 .health { background-color: rgb(223,142,122); }.hunger { background-color: rgb(226,187,116); }.stamina { background-color: rgb(169,201,177); }
 .quest { position: absolute; right: 30px; top: 115px; width: 265px; padding: 20px; }
-.eyebrow { font-size: 12px; color: rgb(225,201,145); -unity-text-align: middle-right; }
-.quest-title { font-size: 24px; -unity-font-style: bold; -unity-text-align: middle-right; margin-top: 13px; margin-bottom: 12px; }
-.objective { font-size: 14px; white-space: normal; -unity-text-align: middle-right; color: rgb(220,226,204); }
+.eyebrow { font-size: 12px; color: rgb(225,201,145); }
+.quest-title { font-size: 24px; -unity-font-style: bold; margin-top: 13px; margin-bottom: 12px; }
+.objective { font-size: 14px; white-space: normal; color: rgb(220,226,204); }
 .location { position: absolute; bottom: 190px; left: 30px; font-size: 14px; color: rgb(248,231,186); }
 .bag { position: absolute; bottom: 52px; right: 30px; width: 145px; padding: 14px 20px; }
-.resource { -unity-text-align: middle-right; font-size: 16px; margin-bottom: 7px; }
+.resource { font-size: 16px; margin-bottom: 7px; }
 .toolbar { position: absolute; bottom: 49px; left: 50%; translate: -50% 0; }
-.toolbar-title { -unity-text-align: middle-right; margin-bottom: 8px; font-size: 13px; color: rgb(240,223,181); }
+.toolbar-title { margin-bottom: 8px; font-size: 13px; color: rgb(240,223,181); }
 .tool-row { flex-direction: row; background-color: rgba(31,51,40,0.94); padding: 6px; border-radius: 12px; }
-.tool { width: 84px; height: 95px; margin: 3px; padding: 6px; white-space: normal; -unity-text-align: middle-center; font-size: 13px; color: rgb(231,229,205); background-color: rgba(255,255,255,0.04); border-width: 1px; border-color: rgba(230,230,200,0.17); border-radius: 8px; }
+.tool { width: 88px; height: 108px; margin: 3px; padding: 6px; white-space: normal; -unity-text-align: middle-center; font-size: 13px; color: rgb(231,229,205); background-color: rgba(255,255,255,0.04); border-width: 1px; border-color: rgba(230,230,200,0.17); border-radius: 8px; }
 .tool:hover { background-color: rgba(221,192,122,0.18); }
 .tool.selected { border-color: rgb(229,198,133); background-color: rgba(221,192,122,0.22); color: rgb(255,226,162); }
 .hint { position: absolute; left: 50%; bottom: 216px; translate: -50% 0; background-color: rgba(25,44,32,0.9); border-radius: 7px; padding: 9px 18px; font-size: 15px; }
@@ -37,11 +38,14 @@
 .toast { position: absolute; top: 27%; left: 50%; translate: -50% 0; max-width: 650px; padding: 12px 23px; }
 .toast-label { color: rgb(246,218,156); -unity-text-align: middle-center; white-space: normal; font-size: 16px; }
 .menu { position: absolute; left: 0; top: 0; right: 0; bottom: 0; align-items: center; justify-content: center; background-color: rgba(16,35,26,0.65); }
-.menu-card { width: 540px; padding: 26px 37px; }
+.menu-card { width: 540px; padding: 18px 37px; }
 .menu-brand { font-size: 23px; letter-spacing: 6px; color: rgb(232,211,163); margin-bottom: 11px; }
-.menu-title { font-size: 32px; -unity-font-style: bold; -unity-text-align: middle-right; margin-top: 10px; margin-bottom: 10px; white-space: normal; }
-.menu-body, .menu-help { font-size: 14px; color: rgb(211,222,197); -unity-text-align: middle-right; white-space: normal; margin-bottom: 13px; }
+.menu-title { font-size: 32px; -unity-font-style: bold; margin-top: 10px; margin-bottom: 10px; white-space: normal; }
+.menu-body, .menu-help { font-size: 14px; color: rgb(211,222,197); white-space: normal; margin-bottom: 13px; }
 .menu-help { font-size: 12px; color: rgb(189,205,172); }
-.menu-button { min-height: 39px; margin-top: 7px; padding: 7px 12px; background-color: rgba(255,255,255,0.055); border-radius: 7px; border-width: 1px; border-color: rgba(223,202,151,0.22); color: rgb(240,229,199); font-size: 15px; }
+.menu-button { min-height: 36px; margin-top: 6px; padding: 7px 12px; background-color: rgba(255,255,255,0.055); border-radius: 7px; border-width: 1px; border-color: rgba(223,202,151,0.22); color: rgb(240,229,199); font-size: 15px; }
 .menu-button.primary { background-color: rgb(230,203,140); color: rgb(38,57,41); }
 .menu-button:hover, .action:hover { border-color: rgb(239,213,158); }
+/* Start-aligned text follows the language direction set on the root by GameHud. */
+.rtl .vital-label, .rtl .eyebrow, .rtl .quest-title, .rtl .objective, .rtl .resource, .rtl .toolbar-title, .rtl .menu-title, .rtl .menu-body, .rtl .menu-help { -unity-text-align: middle-right; }
+.ltr .vital-label, .ltr .eyebrow, .ltr .quest-title, .ltr .objective, .ltr .resource, .ltr .toolbar-title, .ltr .menu-title, .ltr .menu-body, .ltr .menu-help { -unity-text-align: middle-left; }

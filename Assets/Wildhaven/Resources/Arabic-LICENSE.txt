@@ -1,3 +1,5 @@
+Arabic.ttf is Noto Sans Arabic with its GPOS table removed (see Tools/strip-font-positioning.py).
+
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

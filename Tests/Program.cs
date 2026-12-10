@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Wildhaven;
+using Wildhaven.Localization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -43,6 +44,16 @@ first.Capture(12,9,40);var json=System.Text.Json.JsonSerializer.Serialize(persis
 var restored=new SurvivalRules(System.Text.Json.JsonSerializer.Deserialize<SaveData>(json,new System.Text.Json.JsonSerializerOptions{IncludeFields=true})!);
 Check(restored.Hits(42)==5&&restored.Capture(12,9,40).x==12,"State DTO preserves depleted resources across serialization");
 var fresh=new SurvivalRules(new SaveData());Check(fresh.Hits(42)==0&&fresh.Pieces==0&&!fresh.Won,"New journey starts clean");
+void Shapes(string input,string expected,string description){Check(ArabicShaper.Shape(input)==expected,description);}
+Shapes("مغامرة","ﻣﻐﺎﻣﺮﺓ","Arabic shaping joins letters by position");
+Shapes("الأول","ﺍﻷﻭﻝ","Arabic shaping forms the lam-alef ligature");
+Shapes("حرّك","ﺣﺮّﻙ","Arabic shaping keeps marks after their letter");
+Shapes("WASD","DSAW","Latin words are pre-reversed for mirroring");
+Shapes("85/100","001/58","Numbers with a separator stay one run");
+Shapes("Shift 5","5 tfihS","Digits after a Latin word join its run");
+Shapes("1  ·  08:00","1  ·  00:80","Separate numbers are reversed independently");
+Shapes("+3 خ","3+ ﺥ","A sign stays in front of its number");
+Shapes("AB\nCD","BA\nDC","Each line is prepared on its own");
 string root=args.Length>0?args[0]:Path.GetFullPath("..");
 foreach(string file in Directory.GetFiles(Path.Combine(root,"Assets"),"*.cs",SearchOption.AllDirectories))
 {
