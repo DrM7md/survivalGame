@@ -1,0 +1,1 @@
+{"name":"Wildhaven.Editor","rootNamespace":"Wildhaven.Editor","references":["Wildhaven.Runtime"],"includePlatforms":["Editor"],"autoReferenced":true}

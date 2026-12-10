@@ -1,0 +1,48 @@
+PASS Roof before foundation is rejected without consuming wood
+PASS Build shelter piece 1
+PASS Build shelter piece 2
+PASS Build shelter piece 3
+PASS Build shelter piece 4
+PASS Build shelter piece 5
+PASS Build shelter piece 6
+PASS Complete shelter costs 14 wood and rejects extra pieces
+PASS Campfire spends the right resources
+PASS Complete shelter and fire unlock survival objective on day two
+PASS Insufficient resources reject build, fire, and eating
+PASS Wood harvest yields resources and tracks the quest
+PASS Harvested resources can be spent on a foundation
+PASS Stone harvest yield
+PASS Berry harvest yield
+PASS Eating consumes one berry and clamps hunger
+PASS Full hunger does not waste food
+PASS Hunger and night exposure cause death and block actions
+PASS Shelter protects from night exposure
+PASS Fire heals a fed survivor
+PASS Exhausted survivor cannot harvest
+PASS Rest restores stamina for harvesting
+PASS Invalid numeric save data is sanitized
+PASS Save schema is explicitly versioned
+PASS Unknown save versions are rejected
+PASS Create permitted campfire 1
+PASS Create permitted campfire 2
+PASS Create permitted campfire 3
+PASS Create permitted campfire 4
+PASS Create permitted campfire 5
+PASS Create permitted campfire 6
+PASS Campfire count is bounded
+PASS Invalid campfire coordinates are rejected
+PASS State DTO preserves depleted resources across serialization
+PASS New journey starts clean
+PASS C# syntax: WildhavenBuild.cs 
+PASS C# syntax: ResourceNode.cs 
+PASS C# syntax: GameHud.cs 
+PASS C# syntax: OrbitCamera.cs 
+PASS C# syntax: Ar.cs 
+PASS C# syntax: ForestAudio.cs 
+PASS C# syntax: ForestWorld.cs 
+PASS C# syntax: GameSession.cs 
+PASS C# syntax: SaveStore.cs 
+PASS C# syntax: SurvivorInput.cs 
+PASS C# syntax: SurvivalRules.cs 
+PASS C# syntax: SurvivorPawn.cs 
+47 checks passed. Rules compiled on .NET 8; Unity APIs, shader, input, scene, and device builds require Unity Editor validation.
