@@ -6,6 +6,8 @@
 
 Wildhaven is a single-player 3D survival game made in **Unity 6 (URP)**, and it is **open source under GPL-3.0**. It is early, playable, and looking for contributors: programmers, technical artists, sound designers, writers and testers are all welcome. **Arabic-first** UI with full English support.
 
+**▶ [Download the Windows build](../../releases/latest)** — unzip and run `Wildhaven.exe`, no Unity needed.
+
 [العربية: اقرأ الدليل الكامل بالعربية](README-AR.md)
 
 ## What already works
