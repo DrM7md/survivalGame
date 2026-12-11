@@ -19,7 +19,6 @@ namespace Wildhaven
         public Mesh Cone {get;}
         public Mesh Gem {get;}
         public Mesh Column {get;}
-        public Mesh Blade {get;}
         /// <summary>The white material for meshes that carry their colours per vertex.</summary>
         public Material VertexColored=>Material("#FFFFFF");
 
@@ -30,7 +29,6 @@ namespace Wildhaven
             Cone=LowPolyMeshes.Cone();
             Gem=LowPolyMeshes.Gem();
             Column=LowPolyMeshes.Prism(6,.7f);
-            Blade=LowPolyMeshes.Blade();
         }
 
         /// <summary>A Unity primitive. It only blocks movement when <paramref name="collider"/> is set.</summary>
@@ -110,7 +108,6 @@ namespace Wildhaven
             if(Cone!=null)UnityEngine.Object.Destroy(Cone);
             if(Gem!=null)UnityEngine.Object.Destroy(Gem);
             if(Column!=null)UnityEngine.Object.Destroy(Column);
-            if(Blade!=null)UnityEngine.Object.Destroy(Blade);
         }
 
         static void Place(Transform shape,Transform parent,Vector3 position,Vector3 scale)

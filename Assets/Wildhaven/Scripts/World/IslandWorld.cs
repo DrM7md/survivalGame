@@ -39,7 +39,6 @@ namespace Wildhaven
             terrain.Build(Child("Ground"));
             sea=new Sea();
             sea.Build(transform);
-            Child("Clouds").gameObject.AddComponent<Clouds>().Initialize(Shapes,WindDirection);
 
             flora=new Flora(Shapes,Application.isMobilePlatform);
             Nodes=new ResourceField(Shapes,flora,Child("Resource nodes"),rules);

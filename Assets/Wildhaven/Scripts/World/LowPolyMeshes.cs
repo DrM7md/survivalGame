@@ -55,18 +55,6 @@ namespace Wildhaven
             return Unshared("Faceted column",vertices);
         }
 
-        /// <summary>A single three-sided blade of grass, one unit tall, standing on the origin.</summary>
-        public static Mesh Blade()
-        {
-            const int sides=3;
-            var vertices=new List<Vector3>();
-            for(int i=0;i<sides;i++)
-            {
-                vertices.Add(new Vector3(0,1,0));vertices.Add(Ring(i,sides,0,.5f));vertices.Add(Ring(i+1,sides,0,.5f));
-            }
-            return Unshared("Grass blade",vertices);
-        }
-
         static Vector3 Ring(int side,int sides,float y,float radius)
         {
             float angle=side*Mathf.PI*2/sides;

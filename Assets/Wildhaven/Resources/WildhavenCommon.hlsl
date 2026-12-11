@@ -11,11 +11,33 @@ half4 _WildSkyHorizon;
 half4 _WildSunColor;        // rgb * intensity of the sun disc
 float4 _WildSunDirection;   // towards the sun
 float4 _WildMoonDirection;  // towards the moon
+float4 _WildSkyAxis;        // the axis the sun and moon circle
+// x = how much of the sky is cloud, y = height of the layer (m), z = 1 / size (m), w = drift speed (m/s)
+float4 _WildClouds;
 // Set by IslandWorld: xy = direction the wind blows towards, z = strength.
 float4 _WildWind;
 // Set by DetailTextures. Noise: r coarse, g medium, b fine. Water normal: ripple slopes in rg.
 TEXTURE2D(_WildNoise);        SAMPLER(sampler_WildNoise);
 TEXTURE2D(_WildWaterNormal);  SAMPLER(sampler_WildWaterNormal);
+
+// How much cloud there is above a point of the map. The sky draws its clouds from this and
+// the ground takes their shadows from it, so the two always agree.
+half WildCloudDensity(float2 worldXZ)
+{
+    float2 uv = (worldXZ + _WildWind.xy * (_Time.y * _WildClouds.w)) * _WildClouds.z;
+    half broad = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, uv).r;
+    // A finer layer drifting slightly differently makes the shapes churn as they travel.
+    half detail = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, uv * 3.1 + _Time.y * 0.0016).g;
+    half clear = 1.0 - _WildClouds.x;
+    return smoothstep(clear, clear + 0.2, broad * 0.72 + detail * 0.28);
+}
+
+// How much direct light gets through the clouds to a point on the ground.
+half WildCloudShadow(float3 positionWS, float3 towardsLight)
+{
+    float2 above = positionWS.xz + towardsLight.xz * (_WildClouds.y / max(towardsLight.y, 0.3));
+    return 1.0 - WildCloudDensity(above) * 0.55;
+}
 
 half3 WildAmbient(half3 normalWS)
 {
@@ -26,7 +48,10 @@ half3 WildAmbient(half3 normalWS)
 // by the sea, which reflects it.
 half3 WildSky(float3 direction)
 {
-    return lerp(_WildSkyHorizon.rgb, _WildSkyZenith.rgb, pow(saturate(direction.y), 0.55));
+    half3 color = lerp(_WildSkyHorizon.rgb, _WildSkyZenith.rgb, pow(saturate(direction.y), 0.55));
+    // When the sun is low, the sky on its side burns warmer than the sky opposite.
+    float low = saturate(1.0 - abs(_WildSunDirection.y) * 3.5);
+    return color + _WildSunColor.rgb * (pow(saturate(dot(direction, _WildSunDirection.xyz)), 5.0) * 0.1 * low);
 }
 
 // Bends a vertex in the wind. sway.x = how many metres this vertex may move, sway.y = phase,
@@ -49,6 +74,7 @@ float3 WildWind(float3 positionWS, float2 sway)
 half3 WildLight(half3 normalWS, float3 positionWS, out Light sun)
 {
     sun = GetMainLight(TransformWorldToShadowCoord(positionWS), positionWS, half4(1, 1, 1, 1));
+    sun.shadowAttenuation *= WildCloudShadow(positionWS, sun.direction);
     // A little wrap keeps faces turned away from the sun from going flat black.
     half facing = saturate(dot(normalWS, sun.direction) * 0.85 + 0.15);
     half3 light = WildAmbient(normalWS) + sun.color * (facing * sun.shadowAttenuation);

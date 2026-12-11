@@ -129,6 +129,23 @@ namespace Wildhaven
             }
         }
 
+        /// <summary>
+        /// A blade of grass: a narrow strip that tapers to a point and bends over towards
+        /// <paramref name="lean"/>. Both faces use the same points, so their normals cancel and
+        /// the Lit shader lights the blade as if it faced the sky, evenly, like the ground under it.
+        /// </summary>
+        public static void GrassBlade(MeshBuilder builder,Vector3 root,Vector3 lean,float height,float width,Color low,Color high,float flutter,float phase)
+        {
+            Vector3 across=Vector3.Cross(Vector3.up,lean).normalized*(width*.5f);
+            Vector3 middle=root+lean*.3f+Vector3.up*(height*.55f);
+            Color between=Color.Lerp(low,high,.55f);
+            int left=builder.AddVertex(root-across,low,0,phase),right=builder.AddVertex(root+across,low,0,phase);
+            int midLeft=builder.AddVertex(middle-across*.7f,between,flutter*.4f,phase),midRight=builder.AddVertex(middle+across*.7f,between,flutter*.4f,phase);
+            int tip=builder.AddVertex(root+lean+Vector3.up*height,high,flutter,phase);
+            builder.AddTriangle(left,right,midRight);builder.AddTriangle(left,midRight,midLeft);builder.AddTriangle(midLeft,midRight,tip);
+            builder.AddTriangle(left,midRight,right);builder.AddTriangle(left,midLeft,midRight);builder.AddTriangle(midLeft,tip,midRight);
+        }
+
         /// <summary>One tier of a pine: a cone whose rim is cut into drooping points, dark underneath.</summary>
         public static void PineSkirt(MeshBuilder builder,Vector3 centre,float radius,float height,int points,float turn,Color inner,Color tips,Color under,float flutter,float phase)
         {

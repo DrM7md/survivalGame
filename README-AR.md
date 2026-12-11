@@ -97,6 +97,7 @@ python Tools/validate-source.py /path/to/dotnet-sdk-root
 - العالم جزيرة مولّدة بالكامل من الكود: `Core/IslandShape.cs` يحدد ارتفاع الأرض في أي نقطة، وكل شيء آخر (التضاريس، البحر، النباتات، حدود الحركة) يسأله.
 - الرسم عبر Universal Render Pipeline بألوان خطية. أصول الـ pipeline في `Assets/Wildhaven/Rendering` وينشئها سكربت البناء تلقائيًا.
 - الـ shaders في `Assets/Wildhaven/Resources`: `WildhavenLit` (كل المجسمات، مع الرياح)، `WildhavenTerrain` (الأرض والرمل المبلل وتموجاته)، `WildhavenWater` (البحر: انكسار وانعكاس وامتصاص الضوء مع العمق وزبد)، `WildhavenSky` (السماء والشمس والقمر والنجوم).
+- السماء (`WildhavenSky`): شمس وقمر متقابلان يدوران حول محور واحد، نجوم تدور مع القمر، وطبقة غيوم متحركة تلقي ظلالها على الأرض (`WildCloudDensity` في `WildhavenCommon.hlsl`).
 - النباتات والصخور تُبنى بالكود في `Flora` من أشكال `PlantShapes` (جذوع منحنية، كتل ورق، سعف، صخور مقطوعة)، بنسختين لكل مجسم: دقيقة للقرب وخفيفة للبعد. طريق التحويل إلى مجسمات جاهزة موثق في `Docs/asset-packs-migration-ar.md`.
 - الأشجار والصخور والعشب تُبنى عبر `World/MeshBuilder.cs` كمجسم واحد بألوان على الرؤوس، وتتمايل مع الريح.
 

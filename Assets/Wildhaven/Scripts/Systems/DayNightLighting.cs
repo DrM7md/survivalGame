@@ -12,6 +12,8 @@ namespace Wildhaven
         const string SkyShaderName="WildhavenSky";
         const float SunriseHour=6,SunYaw=-32;
         const float NoonIntensity=1.25f,MoonIntensity=.3f,FogDensity=.0034f;
+        // Clouds: share of the sky they cover, height of the layer and size of the pattern in metres, drift in metres a second.
+        const float CloudCover=.5f,CloudHeight=650,CloudPatternSize=1700,CloudDrift=9;
         // The sun counts as low, and the light turns golden, within this height of the horizon.
         const float GoldenBand=.32f;
 
@@ -24,7 +26,7 @@ namespace Wildhaven
         static readonly int AmbientSky=Shader.PropertyToID("_WildAmbientSky"),AmbientGround=Shader.PropertyToID("_WildAmbientGround");
         static readonly int SkyZenith=Shader.PropertyToID("_WildSkyZenith"),SkyHorizon=Shader.PropertyToID("_WildSkyHorizon");
         static readonly int SunColor=Shader.PropertyToID("_WildSunColor"),SunDirection=Shader.PropertyToID("_WildSunDirection");
-        static readonly int MoonDirection=Shader.PropertyToID("_WildMoonDirection");
+        static readonly int MoonDirection=Shader.PropertyToID("_WildMoonDirection"),SkyAxis=Shader.PropertyToID("_WildSkyAxis"),CloudLayer=Shader.PropertyToID("_WildClouds");
 
         readonly Light light;
         readonly Material sky;
@@ -45,6 +47,9 @@ namespace Wildhaven
             RenderSettings.fogMode=FogMode.ExponentialSquared;
             RenderSettings.fogDensity=FogDensity;
             RenderSettings.ambientMode=AmbientMode.Flat;
+            // The sun and moon both turn about this one axis, on opposite sides of it.
+            Shader.SetGlobalVector(SkyAxis,Quaternion.Euler(0,SunYaw,0)*Vector3.right);
+            Shader.SetGlobalVector(CloudLayer,new Vector4(CloudCover,CloudHeight,1/CloudPatternSize,CloudDrift));
         }
 
         public void Dispose(){Object.Destroy(sky);}
