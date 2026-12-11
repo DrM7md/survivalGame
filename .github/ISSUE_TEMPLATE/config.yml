@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and discussions / أسئلة ونقاشات
+    url: https://github.com/DrM7md/survivalGame/discussions
+    about: Ask how something works or discuss an idea before opening an issue.

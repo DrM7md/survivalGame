@@ -1,0 +1,42 @@
+name: Bug report / بلاغ خطأ
+description: Something in the game does not work as it should.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / خطوات تكرار الخطأ
+      placeholder: "1. Open build mode\n2. Place a wall on ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect? / ماذا توقعت؟
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened? / ماذا حدث؟
+      description: Screenshots or a short clip help a lot.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform / المنصة
+      placeholder: "Windows 11, Unity editor / Windows build / Android phone model"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit or build / الإصدار
+      placeholder: "commit hash or release name"
+  - type: textarea
+    id: log
+    attributes:
+      label: Player.log (optional)
+      description: "Windows: %USERPROFILE%\\AppData\\LocalLow\\Wildhaven\\Wildhaven\\Player.log"
+      render: text

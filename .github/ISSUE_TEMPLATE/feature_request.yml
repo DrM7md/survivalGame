@@ -1,0 +1,33 @@
+name: Idea or feature / فكرة أو ميزة
+description: Suggest something new for the game.
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the content direction first: realistic survival, no monsters or magic, male characters only, chapter one of "The Last Signal".
+        راجع اتجاه المحتوى أولًا: بقاء واقعي، بلا وحوش ولا سحر، شخصيات رجالية فقط، الفصل الأول.
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea / الفكرة
+      description: What should the player be able to do or feel?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it fits Wildhaven / لماذا تناسب اللعبة
+  - type: textarea
+    id: how
+    attributes:
+      label: How it could work (optional) / كيف يمكن تنفيذها
+      description: Rules, files you would touch, references.
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to build it? / هل تريد تنفيذها بنفسك؟
+      options:
+        - "Yes / نعم"
+        - "Maybe, with guidance / ربما، مع توجيه"
+        - "No, just suggesting / لا، مجرد اقتراح"

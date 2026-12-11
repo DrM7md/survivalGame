@@ -16,3 +16,6 @@
 
 # Downloaded asset-pack archives
 *.zip
+
+# Local announcement drafts (not part of the game)
+announcements/
