@@ -337,6 +337,57 @@ Check(Controls.ActionOf(GameKey.Tab,InputMode.Play)==GameAction.OpenBag&&Control
 Check(Controls.ActionOf(GameKey.LeftAlt,InputMode.Build)==GameAction.FreePlace&&Controls.ActionOf(GameKey.WheelDown,InputMode.Build)==GameAction.NextPiece&&Controls.ActionOf(GameKey.WheelDown,InputMode.Play)==GameAction.ZoomOut&&Controls.Get(GameAction.PickPiece).Keys.Length>=PieceCatalog.All.Length,"Alt places freely, the wheel steps through pieces while building, and every piece has a number key");
 Check(Controls.ActionOf(GameKey.W,InputMode.Panel)==GameAction.PanelUp&&Controls.ActionOf(GameKey.B,InputMode.Panel)==null&&Controls.ActionOf(GameKey.F,InputMode.Panel)==null&&Controls.ActionOf(GameKey.Mouse0,InputMode.Panel)==null,"With a panel open the game's own keys do not leak through");
 Check(Controls.Name(GameKey.Alpha0)=="0"&&Controls.Name(GameKey.LeftShift)=="Shift"&&Controls.Name(GameKey.E)=="E","Keys are named as they are printed on the keyboard");
+Check(Controls.ActionOf(GameKey.M,InputMode.Play)==GameAction.OpenMap&&Controls.ActionOf(GameKey.M,InputMode.Build)==GameAction.OpenMap&&Controls.ActionOf(GameKey.M,InputMode.Map)==GameAction.CloseMap&&Controls.ActionOf(GameKey.Escape,InputMode.Map)==GameAction.CloseMap&&Controls.ActionOf(GameKey.W,InputMode.Map)==null,"M opens the map and closes it again, Esc closes it, and nothing else works while it is up");
+Check(Controls.Still(InputMode.Map)&&Controls.Still(InputMode.Panel)&&!Controls.Still(InputMode.Play)&&!Controls.Still(InputMode.Build),"The survivor stands still while the map or a panel fills the screen");
+
+// ---------- Quest progress ----------
+{var opening=QuestProgress.Of(new SurvivalRules(new SaveData()));
+Check(!opening.Finished&&opening.Step==QuestStep.Gather&&opening.Index==0&&opening.Total==QuestCatalog.Steps.Length&&opening.Needed==7&&opening.Count==2&&Near(opening.Share,2/7f),"A new journey is on step one, gathering, with its starting stone already counted");
+var heaped=QuestProgress.Of(new SurvivalRules(With((Item.Sticks,30),(Item.Stone,1),(Item.Fibre,2))));
+Check(heaped.Step==QuestStep.Gather&&heaped.Count==5,"Gathering counts each need only up to what it wants: a heap of sticks does not fill the stone's share");
+var gathered=QuestProgress.Of(new SurvivalRules(With((Item.Sticks,2),(Item.Stone,2),(Item.Fibre,3))));
+Check(gathered.Step==QuestStep.Rope&&gathered.Index==1&&gathered.Count==0&&gathered.Needed==1,"With the needs in the bag the quest moves on to the rope, counted 0 of 1");
+var tooled=QuestProgress.Of(new SurvivalRules(With((Item.StoneAxe,1))));
+Check(tooled.Step==QuestStep.Shelter&&tooled.Index==3&&tooled.Needed==Balance.ShelterWalls+Balance.ShelterRoofs&&tooled.Count==0,"A tool vouches for the steps before it: next comes the shelter, counted in pieces");
+var walled=new SurvivalRules(Rich());walled.Bag.Add(Item.StoneAxe,1);
+var floor=walled.TryPlace(BuildRules.Resolve(PieceKind.Foundation,Down(campX,campZ),walled.Structures));
+var firstWall=walled.TryPlace(BuildRules.Resolve(PieceKind.Wall,At(campX+.1f,floor.y,campZ+.7f,0,-1,.3f),walled.Structures));
+var walledProgress=QuestProgress.Of(walled);
+Check(floor!=null&&firstWall!=null&&walledProgress.Step==QuestStep.Shelter&&walledProgress.Count==1&&Near(walledProgress.Share,1/3f),"One wall standing counts one piece of the shelter");
+var done=new SaveData{won=true,quest=QuestCatalog.AllBits};
+var finished=QuestProgress.Of(new SurvivalRules(done));
+Check(finished.Finished&&finished.Index==finished.Total&&!finished.Counted,"Every step reached: the quest is finished");
+var survive=new SaveData{quest=QuestCatalog.AllBits&~(1<<(int)QuestStep.Survive)};
+var lastStep=QuestProgress.Of(new SurvivalRules(survive));
+Check(lastStep.Step==QuestStep.Survive&&lastStep.Index==5&&!lastStep.Counted&&lastStep.Share==0,"Surviving the night is the last step and counts nothing");}
+
+// ---------- Map ----------
+{MapProjection.ToMap(-IslandShape.HalfSize,IslandShape.HalfSize,out float u0,out float v0);MapProjection.ToMap(IslandShape.HalfSize,-IslandShape.HalfSize,out float u1,out float v1);
+Check(Near(u0,0)&&Near(v0,0)&&Near(u1,1)&&Near(v1,1),"The map runs from the north-west corner of the terrain to the south-east one");
+MapProjection.ToMap(IslandShape.CampX,IslandShape.CampZ,out float cu,out float cv);MapProjection.ToWorld(cu,cv,out float cx,out float cz);
+Check(Near(cx,IslandShape.CampX)&&Near(cz,IslandShape.CampZ)&&cv>.5f,"A place goes onto the map and back unchanged; the camp in the south lies below the middle");
+Check(MapProjection.OnRoundMap(0,0,10,20,2,100,out float r1,out float d1)&&Near(r1,20)&&Near(d1,-40),"Something north-east of the viewer shows up and to the right on the minimap");
+Check(!MapProjection.OnRoundMap(0,0,0,-500,2,80,out float r2,out float d2)&&Near(r2,0)&&Near(d2,80),"Something beyond the minimap's edge is pinned to its rim in the right direction");
+Check(Near(MapProjection.Heading(-90),270)&&Near(MapProjection.Heading(450),90)&&Near(MapProjection.Heading(0),0),"Headings are always between 0 and 360");}
+
+{var markers=new System.Collections.Generic.List<MapMarker>();
+var camp=new SaveData{structures=new System.Collections.Generic.List<StructureRecord>{
+    new StructureRecord{id=1,kind=(int)PieceKind.Campfire,x=10,y=1,z=20},
+    new StructureRecord{id=2,kind=(int)PieceKind.Crate,x=12,y=1,z=21},
+    new StructureRecord{id=3,kind=(int)PieceKind.Roof,x=30,y=3,z=30},
+    new StructureRecord{id=4,kind=(int)PieceKind.Roof,x=32,y=3,z=30},
+    new StructureRecord{id=5,kind=(int)PieceKind.Roof,x=-40,y=3,z=0},
+    new StructureRecord{id=6,kind=(int)PieceKind.Wall,x=5,y=1,z=5}}};
+var marked=new SurvivalRules(camp);MapMarkers.Collect(marked,markers);
+Check(markers.Count==5&&markers[0].Kind==MarkerKind.Camp&&Near(markers[0].X,IslandShape.CampX),"The map marks the camp first, then fires, crates and shelters, and not plain walls");
+var shelters=markers.FindAll(m=>m.Kind==MarkerKind.Shelter);
+Check(shelters.Count==2&&Near(shelters[0].X,31)&&Near(shelters[0].Z,30)&&Near(shelters[1].X,-40),"Roof panels close together make one shelter, marked at their middle; a far roof is another shelter");
+Check(markers.Exists(m=>m.Kind==MarkerKind.Fire&&Near(m.X,10))&&markers.Exists(m=>m.Kind==MarkerKind.Crate&&Near(m.Z,21)),"Every campfire and crate is marked where it stands");
+Check(!MapMarkers.Goal(QuestProgress.Of(new SurvivalRules(new SaveData())),markers,out _,out _),"Gathering is done anywhere, so the map shows no goal for it");
+Check(MapMarkers.Goal(QuestProgress.Of(new SurvivalRules(With((Item.StoneAxe,1)))),markers,out float gx,out float gz)&&Near(gx,IslandShape.CampX)&&Near(gz,IslandShape.CampZ),"Building the shelter is marked at the camp");
+var night=new SaveData{quest=QuestCatalog.AllBits&~(1<<(int)QuestStep.Survive),structures=camp.structures};
+Check(MapMarkers.Goal(QuestProgress.Of(new SurvivalRules(night)),markers,out float sx,out _)&&Near(sx,31),"Surviving the night is marked at the shelter");}
+
 void Shapes(string input,string expected,string description){Check(ArabicShaper.Shape(input)==expected,description);}
 Shapes("مغامرة","ﻣﻐﺎﻣﺮﺓ","Arabic shaping joins letters by position");
 Shapes("الأول","ﺍﻷﻭﻝ","Arabic shaping forms the lam-alef ligature");

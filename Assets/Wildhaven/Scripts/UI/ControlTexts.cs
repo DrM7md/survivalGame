@@ -1,5 +1,4 @@
 using System.Text;
-using UnityEngine;
 using Wildhaven.Localization;
 
 namespace Wildhaven
@@ -40,6 +39,7 @@ namespace Wildhaven
             Keys(TextId.ActEat,GameAction.Eat),
             Keys(TextId.ActBuild,GameAction.ToggleBuild),
             Keys(TextId.ActBag,GameAction.OpenBag),
+            Keys(TextId.ActMap,GameAction.OpenMap),
             Keys(TextId.ActPause,GameAction.Pause),
         };
         static readonly Entry[] Build=
@@ -60,6 +60,10 @@ namespace Wildhaven
             Keys(TextId.ActSingle,GameAction.PanelSingle),
             Keys(TextId.ActClose,GameAction.ClosePanel),
         };
+        static readonly Entry[] Map=
+        {
+            Keys(TextId.ActClose,GameAction.CloseMap),
+        };
 
         /// <summary>How a key is written: its own name, or for the mouse a word in the current language.</summary>
         public static string Key(GameKey key)
@@ -78,25 +82,23 @@ namespace Wildhaven
         public static string Key(GameAction action){return Key(Controls.Get(action).Keys[0]);}
 
         /// <summary>
-        /// A prompt whose text begins with "{0} · ": the key of the action is filled in first,
-        /// then the other values. On a touch screen there is no key, so the prompt starts at the words.
+        /// The words of a prompt whose text begins with "{0} · ", without the key: the HUD shows
+        /// the key itself, as a key cap beside the words. The other values fill {1} onwards.
         /// </summary>
-        public static string Prompt(TextId text,GameAction action,params object[] values)
+        public static string Words(TextId text,params object[] values)
         {
-            bool keys=!Application.isMobilePlatform;
             var all=new object[values.Length+1];
-            all[0]=keys?Key(action):"";
+            all[0]="";
             values.CopyTo(all,1);
-            string prompt=Loc.Format(text,all);
-            return keys?prompt:prompt.TrimStart(' ','·');
+            return Loc.Format(text,all).TrimStart(' ','·');
         }
 
         /// <summary>One line listing what the keys do in a mode, as logical text.</summary>
         public static string Line(InputMode mode)
         {
             var text=new StringBuilder();
-            if(mode!=InputMode.Panel)text.Append(Loc.Get(TextId.KeyMouse)).Append(' ').Append(Loc.Get(TextId.ActLook));
-            foreach(var entry in mode==InputMode.Play?Play:mode==InputMode.Build?Build:Panel)
+            if(!Controls.Still(mode))text.Append(Loc.Get(TextId.KeyMouse)).Append(' ').Append(Loc.Get(TextId.ActLook));
+            foreach(var entry in mode==InputMode.Play?Play:mode==InputMode.Build?Build:mode==InputMode.Map?Map:Panel)
             {
                 if(text.Length>0)text.Append(Separator);
                 text.Append(KeysOf(entry)).Append(' ').Append(Loc.Get(entry.Label));
@@ -109,7 +111,8 @@ namespace Wildhaven
         {
             return Loc.Get(TextId.HelpPlay)+": "+Line(InputMode.Play)+"\n"+
                 Loc.Get(TextId.HelpBuild)+": "+Line(InputMode.Build)+"\n"+
-                Loc.Get(TextId.HelpPanel)+": "+Line(InputMode.Panel);
+                Loc.Get(TextId.HelpPanel)+": "+Line(InputMode.Panel)+"\n"+
+                Loc.Get(TextId.HelpMap)+": "+Line(InputMode.Map);
         }
 
         // The four movement keys read best run together (WASD); other groups are split by a slash.

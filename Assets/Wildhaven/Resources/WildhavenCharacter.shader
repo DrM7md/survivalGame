@@ -62,27 +62,41 @@ Shader "Wildhaven/Character"
         {
             float across = abs(rest.x);
             float y = rest.y;
-            // The neck stands in a ring; the shirt stops below it and opens in a V at the front.
+            // The neck stands in a ring; the shirt stops just below it and opens in a short,
+            // modest V at the front: a buttoned-up work shirt, not one open down the chest.
             float neckRing = length(rest.xz - float2(0.0, -0.03));
-            float collar = (y < 1.475 || (neckRing > 0.085 && y < 1.56)) ? 1.0 : 0.0;
-            float vDepth = saturate((1.475 - y) / 0.07);
-            float vee = (rest.z > 0.0 && across < 0.045 * (1.0 - vDepth) && y < 1.5) ? 0.0 : 1.0;
+            float collar = (y < 1.49 || (neckRing > 0.08 && y < 1.56)) ? 1.0 : 0.0;
+            float vDepth = saturate((1.5 - y) / 0.035);
+            float vee = (rest.z > 0.0 && across < 0.03 * (1.0 - vDepth) && y < 1.515) ? 0.0 : 1.0;
             // At rest the arms reach out sideways, so the distance across is the distance along the arm.
             float sleeve = across < _Cut.y + wobble * 0.012 ? 1.0 : 0.0;
             float shirt = step(_Cut.x + wobble * 0.012, y) * collar * vee * sleeve * step(y, 1.6);
             float shorts = step(_Cut.z + wobble * 0.01, y) * step(y, 1.12) * step(across, 0.3);
-            float sandals = step(y, 0.12) * step(across, 0.3);
+            float sandals = step(y, 0.13) * step(across, 0.3);
             return half3(shirt, shorts * (1.0 - shirt), sandals);
         }
 
-        // The vertex in object space, cloth lifted off the skin a little. Every pass uses this.
+        // How much the pack's bodybuilder is slimmed towards an ordinary man, in metres pulled
+        // in along the surface: most on the upper arms and shoulders, a little on the chest.
+        float Slimming(float3 rest)
+        {
+            float across = abs(rest.x);
+            float y = rest.y;
+            float arms = smoothstep(0.15, 0.2, across) * (1.0 - smoothstep(0.42, 0.5, across)) * smoothstep(1.2, 1.3, y) * step(y, 1.62);
+            float chest = (1.0 - smoothstep(0.12, 0.19, across)) * smoothstep(1.12, 1.22, y) * (1.0 - smoothstep(1.4, 1.46, y)) * smoothstep(0.02, 0.07, rest.z);
+            return arms * 0.011 + chest * 0.008;
+        }
+
+        // The vertex in object space, slimmed a little, cloth lifted off the skin and sandal soles
+        // thickened. Every pass uses this.
         float3 Dressed(Attributes input)
         {
             float3 position = input.positionOS.xyz;
             if (_Part < 0.5)
             {
                 half3 worn = Garments(input.rest.xyz, 0.0);
-                position += input.normalOS * (worn.x * 0.011 + worn.y * 0.013 + worn.z * 0.003);
+                float sole = worn.z * (1.0 - smoothstep(0.015, 0.025, input.rest.y));
+                position += input.normalOS * (worn.x * 0.016 + worn.y * 0.013 + worn.z * 0.004 + sole * 0.006 - Slimming(input.rest.xyz));
             }
             return position;
         }
@@ -184,7 +198,7 @@ Shader "Wildhaven/Character"
                         // Sweat and grime gather low on the shirt and under the arms.
                         cloth = lerp(cloth, cloth * _Dirt.rgb * 2.2, saturate(dirt * 0.6 + hem * 0.25));
                         albedo = cloth;
-                        bumpiness = 0.25;
+                        bumpiness = 0.07;
                         shine = 0.02;
                         sheen = 0.06;
                     }
@@ -205,18 +219,23 @@ Shader "Wildhaven/Character"
                     }
                     else if (worn.z > 0.5)
                     {
-                        // Leather sandals: a thick sole, a strap over the instep and one around the heel.
+                        // Leather sandals: a thick sole, a broad strap across the instep, a thong
+                        // strap from between the toes and a strap around the heel. The leather is a
+                        // sun-bleached tan, lighter than his skin, so the sandals read from afar.
                         float side = rest.x - sign(rest.x) * 0.114;
-                        half sole = step(y, 0.024);
-                        half instep = step(0.0, rest.z) * step(rest.z, 0.04) * step(y, 0.1);
-                        half heel = step(0.055, y) * step(y, 0.08) * step(rest.z, -0.03);
-                        half toePost = step(abs(side + 0.02), 0.006) * step(0.06, rest.z) * step(y, 0.05);
-                        half strap = saturate(instep + heel + toePost) * (1.0 - sole);
-                        half3 leather = _Leather.rgb * lerp(0.8, 1.15, grain.b) * lerp(0.92, 1.05, fine);
+                        half sole = step(y, 0.022);
+                        half instep = step(-0.015, rest.z) * step(rest.z, 0.06) * step(y, 0.115);
+                        half heel = step(0.045, y) * step(y, 0.08) * step(rest.z, -0.02);
+                        // The thong runs from the big toe back to the instep strap on either side.
+                        half thong = step(abs(abs(side) - (0.11 - rest.z) * 0.32), 0.009) * step(0.055, rest.z) * step(rest.z, 0.12) * step(y, 0.075);
+                        half strap = saturate(instep + heel + thong) * (1.0 - sole);
+                        // A darker stitched edge along every strap.
+                        half edge = saturate(step(abs(rest.z + 0.015), 0.004) + step(abs(rest.z - 0.06), 0.004)) * instep;
+                        half3 leather = _Leather.rgb * lerp(0.82, 1.12, grain.b) * lerp(0.92, 1.05, fine) * (1.0 - 0.35 * edge);
                         albedo = lerp(albedo * lerp(1.0, 0.82, _Cut.w), leather, strap);
                         albedo = lerp(albedo, _Sole.rgb * lerp(0.85, 1.1, fine), sole);
-                        bumpiness = lerp(1.0, 0.3, max(strap, sole));
-                        shine = lerp(shine, 0.08, strap);
+                        bumpiness = lerp(1.0, 0.2, max(strap, sole));
+                        shine = lerp(shine, 0.1, strap);
                     }
                 }
                 else if (_Part < 1.5)

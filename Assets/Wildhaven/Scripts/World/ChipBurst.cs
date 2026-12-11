@@ -20,14 +20,12 @@ namespace Wildhaven
             UpwardBias=upwardBias;
         }
 
-        /// <summary>Wood chips and stone splinters knocked off whatever is struck.</summary>
-        public static readonly BurstStyle Chips=new BurstStyle(36,14,.7f,.13f,540,1.6f,3.6f,2.2f);
-        /// <summary>Sand kicked up by a footstep: small, slow and soon settled.</summary>
-        public static readonly BurstStyle Dust=new BurstStyle(40,6,.45f,.05f,200,.35f,.9f,.6f);
+        /// <summary>Wood chips and stone splinters knocked off whatever is struck: small enough to read as chips, not stones.</summary>
+        public static readonly BurstStyle Chips=new BurstStyle(36,14,.7f,.065f,540,1.6f,3.6f,2.2f);
     }
 
     /// <summary>
-    /// A small pool of bits that fly off whatever gets struck, or that a foot kicks up. Reuses the
+    /// A small pool of bits that fly off whatever gets struck or built. Reuses the
     /// same objects for every burst, so it never allocates.
     /// </summary>
     public sealed class ChipBurst : MonoBehaviour

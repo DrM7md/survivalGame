@@ -150,13 +150,17 @@ namespace Wildhaven
             ghostMaterial.color=issue==PlacementIssue.None?Allowed:Refused;
         }
 
-        /// <summary>What to tell the player about the piece in hand and the piece being looked at, as logical text.</summary>
-        public string Hint()
+        /// <summary>What to tell the player about the piece in hand: how to place it, or why it cannot go here.</summary>
+        public Prompt Hint()
         {
-            string name=Loc.Get(BuildTexts.Name(Selected));
-            string text=issue==PlacementIssue.None?ControlTexts.Prompt(TextId.BuildPlace,GameAction.Place,name):BuildTexts.Issue(issue,Selected,rules.Bag);
-            if(aimed!=null)text+="\n"+ControlTexts.Prompt(TextId.BuildTakeDown,GameAction.Dismantle,Loc.Get(BuildTexts.Name(aimed.Kind)));
-            return text;
+            if(issue!=PlacementIssue.None)return Prompt.Note(BuildTexts.Issue(issue,Selected,rules.Bag),true);
+            return Prompt.For(TextId.BuildPlace,GameAction.Place,Loc.Get(BuildTexts.Name(Selected)));
+        }
+
+        /// <summary>How to take down the built piece being looked at, if there is one within reach.</summary>
+        public Prompt? TakeDownHint()
+        {
+            return aimed==null?(Prompt?)null:Prompt.For(TextId.BuildTakeDown,GameAction.Dismantle,Loc.Get(BuildTexts.Name(aimed.Kind)));
         }
 
         // ---------- Acting ----------
@@ -168,7 +172,7 @@ namespace Wildhaven
             readyAt=Time.unscaledTime+CooldownSeconds;
             if(issue!=PlacementIssue.None)
             {
-                hud.Toast(BuildTexts.Issue(issue,Selected,rules.Bag));
+                hud.Refuse(BuildTexts.Issue(issue,Selected,rules.Bag));
                 return;
             }
             var record=rules.TryPlace(placement);
@@ -177,7 +181,7 @@ namespace Wildhaven
             var piece=world.Structures.Add(record);
             world.Chips.Emit(piece.Centre,Vector3.up,ChipColor,PlaceChips);
             audio.Build();
-            hud.Toast(Loc.Format(TextId.Built,Loc.Get(BuildTexts.Name(Selected))));
+            hud.Note(Loc.Format(TextId.Built,Loc.Get(BuildTexts.Name(Selected))),Tone.Good,Selected);
             Worked?.Invoke();
             Commit();
         }
@@ -190,15 +194,16 @@ namespace Wildhaven
             PieceKind kind=aimed.Kind;
             switch(rules.TryDismantle(aimed.Id,returned))
             {
-                case DismantleOutcome.Carrying: hud.Toast(TextId.DismantleCarrying); return;
-                case DismantleOutcome.NotEmpty: hud.Toast(TextId.DismantleNotEmpty); return;
+                case DismantleOutcome.Carrying: hud.Refuse(TextId.DismantleCarrying); return;
+                case DismantleOutcome.NotEmpty: hud.Refuse(TextId.DismantleNotEmpty); return;
                 case DismantleOutcome.Refused: return;
             }
             world.Chips.Emit(aimed.Centre,Vector3.up,ChipColor,DismantleChips);
             world.Structures.Remove(aimed.Id);
             aimed=null;
             audio.Build();
-            hud.Toast(Loc.Format(TextId.Dismantled,Loc.Get(BuildTexts.Name(kind)),ResourceTexts.List(returned)));
+            hud.Note(Loc.Format(TextId.Dismantled,Loc.Get(BuildTexts.Name(kind)),ResourceTexts.List(returned)),Tone.Info,kind);
+            hud.Gained(returned);
             Worked?.Invoke();
             Commit();
         }

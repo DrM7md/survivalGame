@@ -30,7 +30,7 @@ namespace Wildhaven
         public Campfires Fires {get;private set;}
         public ChipBurst Chips {get;private set;}
         /// <summary>Sand kicked up by footsteps on the beach.</summary>
-        public ChipBurst Dust {get;private set;}
+        public DustPuffs Dust {get;private set;}
         public TargetMarker Marker {get;private set;}
 
         public void Generate(SurvivalRules rules)
@@ -48,8 +48,8 @@ namespace Wildhaven
             Nodes=new ResourceField(Shapes,flora,Child("Resource nodes"),rules);
             Chips=Child("Chips").gameObject.AddComponent<ChipBurst>();
             Chips.Initialize(Shapes,BurstStyle.Chips);
-            Dust=Child("Dust").gameObject.AddComponent<ChipBurst>();
-            Dust.Initialize(Shapes,BurstStyle.Dust);
+            Dust=Child("Dust").gameObject.AddComponent<DustPuffs>();
+            Dust.Initialize(Footfalls.SandColor);
             Marker=Child("Target marker").gameObject.AddComponent<TargetMarker>();
             Marker.Initialize(Shapes);
             Fires=new Campfires(Shapes);

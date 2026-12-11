@@ -3,10 +3,14 @@ using UnityEngine.Rendering;
 
 namespace Wildhaven
 {
-    /// <summary>A small gold gem marking the exact spot the next blow will land on.</summary>
+    /// <summary>
+    /// A small gold gem marking the exact spot the next blow will land on. It stays small and is
+    /// put away during a swing, so it never hides the tool striking home.
+    /// </summary>
     public sealed class TargetMarker : MonoBehaviour
     {
-        const float Size=.2f,BobHeight=.05f,BobSpeed=5,SpinDegreesPerSecond=160;
+        // Half-size in metres: the gem mesh has a radius of one.
+        const float Size=.045f,BobHeight=.03f,BobSpeed=5,SpinDegreesPerSecond=160;
         const string Gold="#FFD75E";
 
         Transform gem;

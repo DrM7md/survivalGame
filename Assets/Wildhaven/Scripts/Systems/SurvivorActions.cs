@@ -80,7 +80,8 @@ namespace Wildhaven
         {
             Target=world.Nodes.Aimed(view,Position);
             usable=AimedUsable(view);
-            if(Target==null)world.Marker.Hide();
+            // The marker steps aside while the arm swings, so the blow itself reads clearly.
+            if(Target==null||swings.Swinging(Time.time))world.Marker.Hide();
             else
             {
                 aimPoint=Target.PointFacing(view);
@@ -129,11 +130,11 @@ namespace Wildhaven
             var food=rules.NextFood;
             if(!rules.TryEat())
             {
-                hud.Toast(food==null?TextId.NoFood:TextId.Full);
+                hud.Refuse(food==null?TextId.NoFood:TextId.Full);
                 return;
             }
             audio.Eat();
-            hud.Toast(Loc.Format(TextId.Ate,Loc.Get(ResourceTexts.Name(food.Item)),food.Hunger));
+            hud.Note(Loc.Format(TextId.Ate,Loc.Get(ResourceTexts.Name(food.Item)),food.Hunger),Tone.Good,food.Item);
             Commit();
         }
 
@@ -149,13 +150,13 @@ namespace Wildhaven
         {
             switch(rules.TryCraft(recipe))
             {
-                case CraftOutcome.Missing: hud.Toast(Loc.Format(TextId.IssueCost,ResourceTexts.List(ResourceTexts.Missing(recipe.Cost,rules.Bag)))); return;
-                case CraftOutcome.NoRoom: hud.Toast(TextId.CraftNoRoom); return;
+                case CraftOutcome.Missing: hud.Refuse(Loc.Format(TextId.IssueCost,ResourceTexts.List(ResourceTexts.Missing(recipe.Cost,rules.Bag)))); return;
+                case CraftOutcome.NoRoom: hud.Refuse(TextId.CraftNoRoom); return;
                 case CraftOutcome.Refused: return;
             }
             audio.Build();
             survivor.Gesture(SurvivorMotion.Kneel,CraftGestureSpeed);
-            hud.Toast(Loc.Format(TextId.Crafted,Loc.Get(ResourceTexts.Name(recipe.Result))));
+            hud.Note(Loc.Format(TextId.Crafted,Loc.Get(ResourceTexts.Name(recipe.Result))),Tone.Good,recipe.Result);
             Commit();
         }
 
@@ -166,19 +167,19 @@ namespace Wildhaven
             if(from==null||from.Count(item)==0)return;
             if(rules.Transfer(crateId,item,single?1:from.Count(item),intoCrate)==0)
             {
-                hud.Toast(TextId.TransferNoRoom);
+                hud.Refuse(TextId.TransferNoRoom);
                 return;
             }
             Commit();
         }
 
-        /// <summary>The prompt to show for what the crosshair is on, as logical text, or null.</summary>
-        public string Hint(bool exposedToCold)
+        /// <summary>The prompt to show for what the crosshair is on, or a warning of the cold, or null.</summary>
+        public Prompt? Hint(bool exposedToCold)
         {
             TextId? use=UseHint();
-            if(use.HasValue)return ControlTexts.Prompt(use.Value,GameAction.Interact);
-            if(exposedToCold)return Loc.Get(TextId.Cold);
-            return Target==null?null:ControlTexts.Prompt(ResourceTexts.Hint(Target.Kind),GameAction.Primary);
+            if(use.HasValue)return Prompt.For(use.Value,GameAction.Interact);
+            if(exposedToCold)return Prompt.Note(Loc.Get(TextId.Cold),true);
+            return Target==null?(Prompt?)null:Prompt.For(ResourceTexts.Hint(Target.Kind),GameAction.Primary);
         }
 
         TextId? UseHint()
@@ -252,7 +253,7 @@ namespace Wildhaven
             audio.Impact(node.Kind,BareHanded);
             if(usedUp)audio.Fall();
             feel.Hit(usedUp);
-            hud.Toast(ResourceTexts.List(gained,"+"));
+            hud.Gained(gained);
             return true;
         }
 
@@ -260,11 +261,11 @@ namespace Wildhaven
         {
             switch(rules.TrySleep(Warm,rules.ShelteredAt(Position.x,Position.y,Position.z)))
             {
-                case SleepOutcome.NotNight: hud.Toast(TextId.SleepByDay); return;
-                case SleepOutcome.Exposed: hud.Toast(TextId.SleepExposed); return;
+                case SleepOutcome.NotNight: hud.Refuse(TextId.SleepByDay); return;
+                case SleepOutcome.Exposed: hud.Refuse(TextId.SleepExposed); return;
                 case SleepOutcome.Refused: return;
             }
-            hud.Toast(TextId.Slept);
+            hud.Note(Loc.Get(TextId.Slept),Tone.Good,glyph:Glyph.Moon);
             Commit();
         }
 
@@ -274,7 +275,7 @@ namespace Wildhaven
             apart.y=0;
             if(door.Record.open&&apart.sqrMagnitude<DoorwayClearance*DoorwayClearance)
             {
-                hud.Toast(TextId.DoorBlocked);
+                hud.Refuse(TextId.DoorBlocked);
                 return;
             }
             if(!rules.TryToggleDoor(door.Id))return;
@@ -301,7 +302,7 @@ namespace Wildhaven
             survivor.Hold(tool);
         }
 
-        bool Refuse(TextId reason){hud.Toast(reason);return false;}
+        bool Refuse(TextId reason){hud.Refuse(reason);return false;}
 
         void Commit()
         {

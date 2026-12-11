@@ -14,12 +14,15 @@ namespace Wildhaven
         const float HudRefreshSeconds=.15f;
         // How fast the survivor's gesture plays when he builds or takes down a piece.
         const float BuildGestureSpeed=1.8f;
+        // The icons are photographed in the light of this time of day: noon.
+        const float IconLightMinutes=720;
 
         SurvivalRules rules;
         IslandWorld world;
         SurvivorPawn survivor;
         OrbitCamera orbit;
         GameHud hud;
+        IconAtlas icons;
         ForestAudio sound;
         DayNightLighting lighting;
         SurvivorActions actions;
@@ -39,7 +42,7 @@ namespace Wildhaven
         public bool FreePlacement=>build.FreePlacement;
         public bool HasStarted {get;private set;}
         /// <summary>What the keys are for right now: an open panel takes them all, then building.</summary>
-        public InputMode Mode=>hud.Panel.IsOpen?InputMode.Panel:build.Active?InputMode.Build:InputMode.Play;
+        public InputMode Mode=>hud.Panel.IsOpen?InputMode.Panel:hud.Map.IsOpen?InputMode.Map:build.Active?InputMode.Build:InputMode.Play;
         /// <summary>The key that makes a panel move one item instead of a stack is down.</summary>
         public bool SingleHeld=>input.PanelSingle;
         bool Playing=>HasStarted&&!paused&&!rules.Dead;
@@ -58,8 +61,10 @@ namespace Wildhaven
         public void RotatePiece(){if(Playing)build.Rotate();}
         public void Dismantle(){if(Playing)build.Dismantle();}
         public void ToggleFreePlacement(){if(Playing)build.ToggleFreePlacement();}
-        public void OpenBag(){if(Playing)hud.Panel.OpenCrafting();}
-        public void ClosePanel(){hud.Panel.Close();}
+        public void OpenBag(){if(Playing&&!hud.Covered){hud.Panel.OpenCrafting();hud.Refresh(rules);}}
+        public void ClosePanel(){hud.Panel.Close();hud.Refresh(rules);}
+        public void OpenMap(){if(Playing&&!hud.Covered){hud.Map.Open();hud.Refresh(rules);}}
+        public void CloseMap(){hud.Map.Close();hud.Refresh(rules);}
         public void Craft(Recipe recipe){if(Playing)actions.Craft(recipe);}
         public void Transfer(int crateId,Item item,bool intoCrate,bool single){if(Playing)actions.Transfer(crateId,item,intoCrate,single);}
 
@@ -126,6 +131,9 @@ namespace Wildhaven
             RenderSetup.Apply(view,Application.isMobilePlatform);
             lighting=new DayNightLighting();
             lighting.Apply(rules.Minutes);
+            lighting.Apply(IconLightMinutes);
+            icons=new IconAtlas(world.Shapes,world.Structures.Preview);
+            lighting.Apply(rules.Minutes);
             sound=gameObject.AddComponent<ForestAudio>();
             sound.Initialize();
             feel=new ImpactFeel(orbit);
@@ -135,14 +143,14 @@ namespace Wildhaven
             // The HUD and the actions refer to each other, so the HUD is created first and
             // initialised once the actions exist.
             hud=new GameObject("HUD").AddComponent<GameHud>();
-            saver=new AutoSaver(store,rules,survivor.transform,()=>hud.Toast(TextId.SaveFailed));
+            saver=new AutoSaver(store,rules,survivor.transform,()=>hud.Refuse(TextId.SaveFailed));
             var probe=new BuildProbe(survivor.transform);
-            actions=new SurvivorActions(rules,world,survivor,probe,hud,sound,saver.SaveNow,feel,crate=>hud.Panel.OpenCrate(crate));
+            actions=new SurvivorActions(rules,world,survivor,probe,hud,sound,saver.SaveNow,feel,crate=>{hud.Panel.OpenCrate(crate);hud.Refresh(rules);});
             build=new BuildMode(rules,world,survivor.transform,probe,hud,sound,saver.SaveNow);
             build.Worked+=()=>survivor.Gesture(SurvivorMotion.Interact,BuildGestureSpeed);
-            hud.Initialize(this);
+            hud.Initialize(this,icons);
 
-            if(!string.IsNullOrEmpty(store.Warning))hud.Toast(TextId.SaveRecovered);
+            if(!string.IsNullOrEmpty(store.Warning))hud.Note(Loc.Get(TextId.SaveRecovered),Tone.Info,glyph:Glyph.Warning);
             if(rules.Dead)hud.ShowMenu(true,true);
         }
 
@@ -171,7 +179,7 @@ namespace Wildhaven
             // A hit-stop always ends, even if the game was paused during it.
             feel.Tick();
             input.Read(Playing,Mode);
-            LockCursor(Playing&&Mode!=InputMode.Panel);
+            LockCursor(Playing&&!Controls.Still(Mode));
             if(input.Pause&&HasStarted)TogglePause();
             if(!Playing)return;
 
@@ -187,18 +195,21 @@ namespace Wildhaven
             rules.Tick(deltaTime,running,warm,sheltered);
 
             if(hud.Panel.IsOpen)HandlePanel();
+            else if(hud.Map.IsOpen)HandleMap();
             else
             {
                 if(input.Build)build.Toggle();
                 if(build.Active)HandleBuilding();
                 else HandleGathering();
                 if(input.Eat)actions.Eat();
-                if(input.OpenBag)hud.Panel.OpenCrafting();
+                if(input.OpenBag)OpenBag();
+                else if(input.OpenMap)OpenMap();
             }
             world.Nodes.Tick(deltaTime);
             world.Fires.Animate(Time.time);
             lighting.Apply(rules.Minutes);
             hud.UpdateStick(input);
+            hud.Follow(survivor.transform.position,survivor.transform.eulerAngles.y);
             RefreshHud(deltaTime,rules.Night&&!warm&&!sheltered);
             saver.Tick(deltaTime);
             CheckOutcome();
@@ -216,9 +227,16 @@ namespace Wildhaven
         {
             actions.Rest();
             hud.SetAiming(false);
-            if(input.ClosePanel){hud.Panel.Close();return;}
+            if(input.ClosePanel){ClosePanel();return;}
             if(input.PanelStep!=Vector2Int.zero)hud.Panel.Step(input.PanelStep.x,input.PanelStep.y);
             if(input.PanelUse)hud.Panel.Use(input.PanelSingle);
+        }
+
+        void HandleMap()
+        {
+            actions.Rest();
+            hud.SetAiming(false);
+            if(input.CloseMap)CloseMap();
         }
 
         void HandleBuilding()
@@ -241,8 +259,8 @@ namespace Wildhaven
             if(hudTimer<=HudRefreshSeconds)return;
             hudTimer=0;
             hud.Refresh(rules);
-            if(build.Active)hud.SetHint(build.Hint());
-            else hud.SetHint(actions.Hint(exposedToCold));
+            if(build.Active)hud.SetPrompts(build.Hint(),build.TakeDownHint());
+            else hud.SetPrompts(actions.Hint(exposedToCold));
         }
 
         void CheckOutcome()
@@ -251,7 +269,7 @@ namespace Wildhaven
             {
                 wonAnnounced=true;
                 sound.Complete();
-                hud.Toast(TextId.Won);
+                hud.Note(Loc.Get(TextId.Won),Tone.Good,glyph:Glyph.Flag);
                 saver.SaveNow();
             }
             if(rules.Dead)
@@ -301,6 +319,7 @@ namespace Wildhaven
         void OnDestroy()
         {
             build?.Dispose();
+            icons?.Dispose();
         }
     }
 }

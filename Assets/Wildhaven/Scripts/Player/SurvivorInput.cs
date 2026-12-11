@@ -44,6 +44,9 @@ namespace Wildhaven
         /// <summary>Opens the bag and crafting.</summary>
         public bool OpenBag {get;private set;}
         public bool ClosePanel {get;private set;}
+        /// <summary>Opens the map of the island; closes it while it is open.</summary>
+        public bool OpenMap {get;private set;}
+        public bool CloseMap {get;private set;}
         /// <summary>Moves the choice in an open panel: x across its two sides, y down its rows.</summary>
         public Vector2Int PanelStep {get;private set;}
         public bool PanelUse {get;private set;}
@@ -78,7 +81,7 @@ namespace Wildhaven
                 return;
             }
             ReadKeys();
-            if(!Application.isMobilePlatform&&mode!=InputMode.Panel)
+            if(!Application.isMobilePlatform&&!Controls.Still(mode))
                 Look=new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*MouseSensitivity;
             ReadTouches();
 #endif
@@ -89,7 +92,7 @@ namespace Wildhaven
             Move=Look=Vector2.zero;
             Zoom=0;
             Sprint=Jump=Primary=Interact=Eat=Pause=Build=CancelBuild=Rotate=Dismantle=FreePlace=false;
-            OpenBag=ClosePanel=PanelUse=PanelSingle=false;
+            OpenBag=ClosePanel=PanelUse=PanelSingle=OpenMap=CloseMap=false;
             PanelStep=Vector2Int.zero;
             Selection=-1;
             Cycle=0;
@@ -136,6 +139,8 @@ namespace Wildhaven
             if(Down(GameAction.ZoomIn)||Down(GameAction.ZoomOut))Zoom=Input.mouseScrollDelta.y*WheelZoomStep;
             OpenBag=Down(GameAction.OpenBag);
             ClosePanel=Down(GameAction.ClosePanel);
+            OpenMap=Down(GameAction.OpenMap);
+            CloseMap=Down(GameAction.CloseMap);
             PanelStep=new Vector2Int((Down(GameAction.PanelRight)?1:0)-(Down(GameAction.PanelLeft)?1:0),(Down(GameAction.PanelDown)?1:0)-(Down(GameAction.PanelUp)?1:0));
             PanelUse=Down(GameAction.PanelUse);
             PanelSingle=Held(GameAction.PanelSingle);
@@ -213,7 +218,7 @@ namespace Wildhaven
                 if(touch.fingerId==lookFinger)
                 {
                     lookSeen=!ended;
-                    if(!ended&&mode!=InputMode.Panel)Look=touch.deltaPosition*TouchLookSensitivity;
+                    if(!ended&&!Controls.Still(mode))Look=touch.deltaPosition*TouchLookSensitivity;
                 }
             }
             // A finger that vanished without an Ended event must not leave the stick stuck.
@@ -235,7 +240,7 @@ namespace Wildhaven
         void MoveStick(Vector2 position)
         {
             StickValue=Vector2.ClampMagnitude((position-stickOrigin)/(Screen.height*StickRadius),1);
-            if(mode==InputMode.Panel)return;
+            if(Controls.Still(mode))return;
             Move=StickValue;
             Sprint=StickValue.magnitude>StickSprintThreshold;
         }

@@ -82,9 +82,6 @@ namespace Wildhaven.Localization
             Add(TextId.SurviveNight,
                 "انجُ حتى اليوم الثاني",
                 "Survive until day two");
-            Add(TextId.Location,
-                "الجزيرة · أرض المغامرة",
-                "The Island · Land of adventure");
             Add(TextId.Wood,
                 "خشب",
                 "Wood");
@@ -109,9 +106,6 @@ namespace Wildhaven.Localization
             Add(TextId.Day,
                 "اليوم",
                 "Day");
-            Add(TextId.TouchHelp,
-                "يسار الشاشة: حركة · سحب الوسط: تدوير الكاميرا",
-                "Left side: move · Drag the middle: turn the camera");
             Add(TextId.Died,
                 "انتهت هذه الرحلة",
                 "This journey has ended");
@@ -184,9 +178,6 @@ namespace Wildhaven.Localization
             Add(TextId.BuildTouch,
                 "بناء",
                 "Build");
-            Add(TextId.BuildTitle,
-                "البناء · اختر قطعة ثم ثبّتها حيث تشير",
-                "Building · pick a piece, then place it where you point");
             Add(TextId.Built,
                 "ثبّتَّ: {0}",
                 "Built: {0}");
@@ -298,12 +289,6 @@ namespace Wildhaven.Localization
             Add(TextId.BuildExit,
                 "{0} · خروج",
                 "{0} · Exit");
-            Add(TextId.BuildFreeOn,
-                "{0} · وضع حر ✓",
-                "{0} · Free placement ✓");
-            Add(TextId.BuildFreeOff,
-                "{0} · وضع حر",
-                "{0} · Free placement");
             Add(TextId.BuildPlace,
                 "{0} · ثبّت {1}",
                 "{0} · place {1}");
@@ -433,6 +418,114 @@ namespace Wildhaven.Localization
             Add(TextId.BuildShelter,
                 "ابنِ مأوى: جداران وسقف",
                 "Build a shelter: two walls and a roof");
+            Add(TextId.HelpMap,
+                "الخريطة",
+                "Map");
+            Add(TextId.BuildFree,
+                "{0} · وضع حر",
+                "{0} · Free placement");
+            Add(TextId.QuestStepOf,
+                "الخطوة {0} من {1}",
+                "Step {0} of {1}");
+            Add(TextId.QuestDone,
+                "اكتمل دليل البقاء",
+                "Survival guide complete");
+            Add(TextId.QuestDoneHint,
+                "الجزيرة لك: ابنِ واستكشف كما تشاء.",
+                "The island is yours: build and explore as you like.");
+            Add(TextId.QuestGatherTitle,
+                "اجمع موارد البداية",
+                "Gather your first supplies");
+            Add(TextId.QuestGatherHint,
+                "عصي وحجارة وألياف من الأشجار والصخور والشجيرات",
+                "Sticks, stone and fibre from trees, rocks and bushes");
+            Add(TextId.QuestGatherCount,
+                "الموارد",
+                "Supplies");
+            Add(TextId.QuestRopeTitle,
+                "افتل حبلًا",
+                "Twist a rope");
+            Add(TextId.QuestRopeHint,
+                "افتح الحقيبة واصنع حبلًا من الألياف",
+                "Open the bag and twist fibre into rope");
+            Add(TextId.QuestRopeCount,
+                "الحبل",
+                "Rope");
+            Add(TextId.QuestToolTitle,
+                "اصنع أداة حجرية",
+                "Make a stone tool");
+            Add(TextId.QuestToolHint,
+                "فأس للأشجار أو معول للصخور",
+                "An axe for trees or a pick for rocks");
+            Add(TextId.QuestToolCount,
+                "الأداة",
+                "Tool");
+            Add(TextId.QuestShelterTitle,
+                "ابنِ مأوى",
+                "Build a shelter");
+            Add(TextId.QuestShelterHint,
+                "جداران وسقف يحميانك من برد الليل",
+                "Two walls and a roof against the night's cold");
+            Add(TextId.QuestShelterCount,
+                "القطع",
+                "Pieces");
+            Add(TextId.QuestFireTitle,
+                "أشعل نار المخيم",
+                "Light the campfire");
+            Add(TextId.QuestFireHint,
+                "ضع نارًا قرب مأواك لتدفأ",
+                "Place a fire near your shelter to keep warm");
+            Add(TextId.QuestFireCount,
+                "النار",
+                "Fire");
+            Add(TextId.QuestSurviveTitle,
+                "انجُ حتى الصباح",
+                "Survive until morning");
+            Add(TextId.QuestSurviveHint,
+                "ابقَ دافئًا قرب النار أو تحت السقف حتى اليوم الثاني",
+                "Stay warm by the fire or under a roof until day two");
+            Add(TextId.MapTitle,
+                "خريطة الجزيرة",
+                "Map of the island");
+            Add(TextId.MapYou,
+                "أنت",
+                "You");
+            Add(TextId.MapCamp,
+                "المخيم",
+                "Camp");
+            Add(TextId.MapFire,
+                "نار",
+                "Fire");
+            Add(TextId.MapShelter,
+                "المأوى",
+                "Shelter");
+            Add(TextId.MapCrate,
+                "صندوق",
+                "Crate");
+            Add(TextId.MapGoal,
+                "الهدف",
+                "Goal");
+            Add(TextId.CompassNorth,
+                "ش",
+                "N");
+            Add(TextId.CompassEast,
+                "ق",
+                "E");
+            Add(TextId.CompassSouth,
+                "ج",
+                "S");
+            Add(TextId.CompassWest,
+                "غ",
+                "W");
+            Add(TextId.ActMap,
+                "خريطة",
+                "map");
+            Add(TextId.ActMake,
+                "اصنع",
+                "make");
+            Add(TextId.ActTransfer,
+                "انقل",
+                "move");
             for(int i=0;i<Count;i++)
                 if(Arabic[i]==null||English[i]==null)throw new InvalidOperationException("Missing translation for TextId."+(TextId)i);
         }

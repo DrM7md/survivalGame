@@ -13,6 +13,8 @@ namespace Wildhaven
         Build=2,
         /// <summary>The bag, crafting or a crate is open.</summary>
         Panel=4,
+        /// <summary>The map of the island fills the screen.</summary>
+        Map=8,
     }
 
     /// <summary>
@@ -23,7 +25,7 @@ namespace Wildhaven
     public enum GameKey
     {
         W,A,S,D,UpArrow,DownArrow,LeftArrow,RightArrow,
-        Space,LeftShift,LeftAlt,E,F,B,R,X,I,C,Tab,Escape,Return,
+        Space,LeftShift,LeftAlt,E,F,B,R,X,I,C,M,Tab,Escape,Return,
         Alpha1,Alpha2,Alpha3,Alpha4,Alpha5,Alpha6,Alpha7,Alpha8,Alpha9,Alpha0,
         Mouse0,Mouse1,WheelUp,WheelDown,
     }
@@ -49,6 +51,9 @@ namespace Wildhaven
         /// <summary>Held: move one item instead of the whole stack.</summary>
         PanelSingle,
         ClosePanel,
+        /// <summary>Opens the map of the island.</summary>
+        OpenMap,
+        CloseMap,
     }
 
     /// <summary>One row of the key map: an action, the modes it is live in and the keys that ask for it.</summary>
@@ -90,6 +95,7 @@ namespace Wildhaven
             new Binding(GameAction.ToggleBuild,Afoot,GameKey.B),
             new Binding(GameAction.OpenBag,Afoot,GameKey.Tab,GameKey.I,GameKey.C),
             new Binding(GameAction.Pause,Afoot,GameKey.Escape),
+            new Binding(GameAction.OpenMap,Afoot,GameKey.M),
 
             new Binding(GameAction.Primary,InputMode.Play,GameKey.Mouse0),
             new Binding(GameAction.Interact,InputMode.Play,GameKey.E),
@@ -114,9 +120,14 @@ namespace Wildhaven
             new Binding(GameAction.PanelUse,InputMode.Panel,GameKey.E,GameKey.Return),
             new Binding(GameAction.PanelSingle,InputMode.Panel,GameKey.LeftShift),
             new Binding(GameAction.ClosePanel,InputMode.Panel,GameKey.Escape,GameKey.Tab,GameKey.I,GameKey.C),
+
+            new Binding(GameAction.CloseMap,InputMode.Map,GameKey.M,GameKey.Escape),
         };
 
-        public static readonly InputMode[] Modes={InputMode.Play,InputMode.Build,InputMode.Panel};
+        public static readonly InputMode[] Modes={InputMode.Play,InputMode.Build,InputMode.Panel,InputMode.Map};
+
+        /// <summary>A mode in which the survivor stands still and the view does not turn: something fills the screen.</summary>
+        public static bool Still(InputMode mode){return mode==InputMode.Panel||mode==InputMode.Map;}
 
         public static Binding Get(GameAction action)
         {

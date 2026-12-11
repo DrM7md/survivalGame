@@ -10,8 +10,8 @@ namespace Wildhaven
     public sealed class SurvivorLook : IDisposable
     {
         const string ShaderName="WildhavenCharacter";
-        // A sun-faded chambray shirt, khaki shorts and brown leather sandals.
-        const string Shirt="#7E95A3",Shorts="#8C7C5C",Leather="#6A4529",Sole="#2C2520",Dirt="#5C4A36";
+        // A sun-faded chambray shirt, khaki shorts and tan leather sandals.
+        const string Shirt="#7E95A3",Shorts="#8C7C5C",Leather="#B08355",Sole="#2E2620",Dirt="#5C4A36";
         // Skin a little browned by the sun; dark brown hair and beard.
         const string Skin="#F2DCCB",Hair="#3B2A1E";
         // Where the clothes end (see the shader's _Cut): shirt hem, sleeve length, shorts hem (m), dirt.
