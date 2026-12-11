@@ -39,9 +39,10 @@ namespace Wildhaven
 
         /// <summary>
         /// A unit-high column with flat sides, one unit wide at the bottom and
-        /// <paramref name="topWidth"/> wide at the top. Used for trunks and logs.
+        /// <paramref name="topWidth"/> wide at the top. Used for trunks and logs. The underside is
+        /// left open unless <paramref name="closedBelow"/> is set, for logs whose both ends show.
         /// </summary>
-        public static Mesh Prism(int sides,float topWidth)
+        public static Mesh Prism(int sides,float topWidth,bool closedBelow=false)
         {
             var vertices=new List<Vector3>();
             for(int i=0;i<sides;i++)
@@ -51,8 +52,25 @@ namespace Wildhaven
                 vertices.Add(lowA);vertices.Add(highB);vertices.Add(highA);
                 vertices.Add(lowA);vertices.Add(lowB);vertices.Add(highB);
                 vertices.Add(new Vector3(0,.5f,0));vertices.Add(highA);vertices.Add(highB);
+                if(!closedBelow)continue;
+                vertices.Add(new Vector3(0,-.5f,0));vertices.Add(lowB);vertices.Add(lowA);
             }
             return Unshared("Faceted column",vertices);
+        }
+
+        /// <summary>A unit cube with flat faces, for planks and anything else sawn square.</summary>
+        public static Mesh Box()
+        {
+            var vertices=new List<Vector3>();
+            foreach(var normal in new[]{Vector3.right,Vector3.left,Vector3.up,Vector3.down,Vector3.forward,Vector3.back})
+            {
+                // Two directions square to the face, ordered so the face looks outwards.
+                Vector3 side=new Vector3(normal.y,normal.z,normal.x),other=Vector3.Cross(normal,side);
+                Vector3 a=(normal-side-other)/2,b=(normal+side-other)/2,c=(normal+side+other)/2,d=(normal-side+other)/2;
+                vertices.Add(a);vertices.Add(b);vertices.Add(c);
+                vertices.Add(a);vertices.Add(c);vertices.Add(d);
+            }
+            return Unshared("Faceted box",vertices);
         }
 
         static Vector3 Ring(int side,int sides,float y,float radius)

@@ -74,9 +74,13 @@ namespace Wildhaven
 
         static SaveData Read(string file)
         {
-            var data=JsonUtility.FromJson<SaveData>(File.ReadAllText(file));
-            if(data==null||data.version!=SaveData.CurrentVersion)throw new InvalidDataException("Unsupported save format");
-            return data;
+            string text=File.ReadAllText(file);
+            var header=JsonUtility.FromJson<SaveHeader>(text);
+            if(header==null)throw new InvalidDataException("Empty save");
+            // Saves from before free building are carried over rather than refused.
+            if(header.version==SaveDataV1.Version)return SaveMigration.FromV1(JsonUtility.FromJson<SaveDataV1>(text));
+            if(header.version!=SaveData.CurrentVersion)throw new InvalidDataException("Unsupported save format");
+            return JsonUtility.FromJson<SaveData>(text);
         }
     }
 }

@@ -8,10 +8,7 @@ namespace Wildhaven
     /// </summary>
     public sealed class SurvivorInput
     {
-        /// <summary>Selection value meaning "the next shelter piece" rather than a tool slot.</summary>
-        public const int NextPieceSelection=5;
-
-        const int ToolSlots=5;
+        const int Slots=9;
         const float MouseSensitivity=2.4f,WheelZoomStep=.9f,TouchLookSensitivity=.15f;
         // Touch layout, as fractions of the screen: the stick lives bottom-left, looking in the middle band.
         const float StickZoneWidth=.38f,StickZoneHeight=.52f,StickRadius=.12f,StickSprintThreshold=.95f;
@@ -26,8 +23,16 @@ namespace Wildhaven
         public bool Interact {get;private set;}
         public bool Eat {get;private set;}
         public bool Pause {get;private set;}
-        /// <summary>Tool slot chosen this frame, <see cref="NextPieceSelection"/>, or -1 for none.</summary>
+        /// <summary>Opens or closes building.</summary>
+        public bool Build {get;private set;}
+        /// <summary>Turns the piece being placed.</summary>
+        public bool Rotate {get;private set;}
+        /// <summary>Takes down the built piece being looked at.</summary>
+        public bool Dismantle {get;private set;}
+        /// <summary>Slot chosen with a number key this frame, counted from zero, or -1 for none.</summary>
         public int Selection {get;private set;}=-1;
+        /// <summary>Steps through the slots: +1 for the next, -1 for the previous, 0 for neither.</summary>
+        public int Cycle {get;private set;}
         public Vector2 StickValue {get;private set;}
 
         Vector2 stickOrigin;
@@ -58,8 +63,9 @@ namespace Wildhaven
         {
             Move=Look=Vector2.zero;
             Zoom=0;
-            Sprint=Jump=Interact=Eat=Pause=false;
+            Sprint=Jump=Interact=Eat=Pause=Build=Rotate=Dismantle=false;
             Selection=-1;
+            Cycle=0;
         }
 
         void ReleaseHeld()
@@ -79,9 +85,13 @@ namespace Wildhaven
             Jump=Input.GetKeyDown(KeyCode.Space);
             Interact=Input.GetKeyDown(KeyCode.E);
             Eat=Input.GetKeyDown(KeyCode.F);
-            for(int slot=0;slot<ToolSlots;slot++)
+            Build=Input.GetKeyDown(KeyCode.B);
+            Rotate=Input.GetKeyDown(KeyCode.R);
+            Dismantle=Input.GetKeyDown(KeyCode.X);
+            for(int slot=0;slot<Slots;slot++)
                 if(Input.GetKeyDown(KeyCode.Alpha1+slot))Selection=slot;
-            if(Input.GetKeyDown(KeyCode.B))Selection=NextPieceSelection;
+            if(Input.GetKeyDown(KeyCode.Tab))Cycle=1;
+            if(Input.GetKeyDown(KeyCode.Q))Cycle=-1;
         }
 
         static float Axis(KeyCode key,KeyCode alternative)
@@ -94,7 +104,7 @@ namespace Wildhaven
         {
             Look=new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*MouseSensitivity;
             Zoom=Input.mouseScrollDelta.y*WheelZoomStep;
-            // Only a press that began during play counts, so the menu click does not swing the axe.
+            // Only a press that began during play counts, so the menu click does not swing the axe or build.
             if(Input.GetMouseButtonDown(0))interactHeld=true;
             if(!Input.GetMouseButton(0))interactHeld=false;
             if(interactHeld)Interact=true;

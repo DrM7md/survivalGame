@@ -1,31 +1,54 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using Wildhaven.Localization;
 
 namespace Wildhaven
 {
-    /// <summary>Which UI text belongs to each resource kind.</summary>
+    /// <summary>Which UI text belongs to each item and resource node, and how amounts are written.</summary>
     public static class ResourceTexts
     {
-        public static TextId Name(ResourceKind kind)
+        const string Separator=" · ";
+
+        public static TextId Name(Item item)
+        {
+            switch(item)
+            {
+                case Item.Wood: return TextId.Wood;
+                case Item.Sticks: return TextId.Sticks;
+                case Item.Stone: return TextId.Stone;
+                case Item.Fibre: return TextId.Fibre;
+                case Item.Leaves: return TextId.Leaves;
+                case Item.Berries: return TextId.Berries;
+                case Item.Coconut: return TextId.Coconut;
+                default: throw new ArgumentOutOfRangeException(nameof(item),item,null);
+            }
+        }
+
+        public static TextId Hint(NodeKind kind)
         {
             switch(kind)
             {
-                case ResourceKind.Wood: return TextId.Wood;
-                case ResourceKind.Stone: return TextId.Stone;
-                case ResourceKind.Berries: return TextId.Berries;
+                case NodeKind.Pine: return TextId.HintPine;
+                case NodeKind.LeafyTree: return TextId.HintLeafyTree;
+                case NodeKind.Palm: return TextId.HintPalm;
+                case NodeKind.Rock: return TextId.HintRock;
+                case NodeKind.BerryBush: return TextId.HintBush;
                 default: throw new ArgumentOutOfRangeException(nameof(kind),kind,null);
             }
         }
 
-        public static TextId Hint(ResourceKind kind)
+        /// <summary>Amounts as logical text: "3 wood · 2 fibre", each on its own line when asked.</summary>
+        /// <param name="sign">Written in front of every number, "+" for gains.</param>
+        public static string List(IEnumerable<ItemAmount> amounts,string sign="",bool lines=false)
         {
-            switch(kind)
+            var text=new StringBuilder();
+            foreach(var entry in amounts)
             {
-                case ResourceKind.Wood: return TextId.HintWood;
-                case ResourceKind.Stone: return TextId.HintStone;
-                case ResourceKind.Berries: return TextId.HintBerries;
-                default: throw new ArgumentOutOfRangeException(nameof(kind),kind,null);
+                if(text.Length>0)text.Append(lines?"\n":Separator);
+                text.Append(sign).Append(entry.Amount).Append(' ').Append(Loc.Get(Name(entry.Item)));
             }
+            return text.ToString();
         }
     }
 }

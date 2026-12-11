@@ -1,22 +1,26 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Wildhaven.Localization;
 
 namespace Wildhaven
 {
     /// <summary>
-    /// What the survivor can do with the selected tool: harvest, light a fire, build, eat.
-    /// Each action asks <see cref="SurvivalRules"/> first, then updates the world, sound and HUD.
+    /// What the survivor does with bare hands and the axe: gather from what the crosshair is on,
+    /// eat, and sleep on a bed. Each action asks <see cref="SurvivalRules"/> first, then updates
+    /// the world, sound and HUD. Building is the business of <see cref="BuildMode"/>.
     /// </summary>
     public sealed class SurvivorActions
     {
-        const float CooldownSeconds=.4f,FirePlacementDistance=1.9f;
+        const float CooldownSeconds=.4f;
         // The blow lands when the axe reaches the bottom of its swing, not on the click.
         const float ImpactDelaySeconds=.125f;
         const float HitShake=.06f,FellShake=.16f;
         const int HitChips=7,FellChips=18;
         // The marker floats this far in front of the surface so it is never buried in it.
         const float MarkerStandOff=.45f;
+        // How close the survivor must be to a bed to lie down on it.
+        const float BedReach=3;
 
         readonly SurvivalRules rules;
         readonly IslandWorld world;
@@ -25,17 +29,21 @@ namespace Wildhaven
         readonly ForestAudio audio;
         readonly Action onProgress;
         readonly Action<float> shakeView;
+        readonly BuildProbe probe;
+        readonly List<ItemAmount> gained=new List<ItemAmount>();
         ResourceNode struck;
+        StructurePiece bed;
         Vector3 aimPoint,strikePoint;
         float readyAt,impactAt;
 
-        public Tool Selected {get;private set;}
         /// <summary>The resource under the crosshair and within reach, or null.</summary>
         public ResourceNode Target {get;private set;}
+        /// <summary>Something under the crosshair can be used: a resource or a bed.</summary>
+        public bool OnTarget=>Target!=null||bed!=null;
 
         /// <param name="onProgress">Called after any action that changed the game, so it can be saved.</param>
         /// <param name="shakeView">Jolts the camera by the given strength.</param>
-        public SurvivorActions(SurvivalRules rules,IslandWorld world,SurvivorPawn survivor,GameHud hud,ForestAudio audio,Action onProgress,Action<float> shakeView)
+        public SurvivorActions(SurvivalRules rules,IslandWorld world,SurvivorPawn survivor,BuildProbe probe,GameHud hud,ForestAudio audio,Action onProgress,Action<float> shakeView)
         {
             this.shakeView=shakeView;
             this.rules=rules;
@@ -44,22 +52,17 @@ namespace Wildhaven
             this.hud=hud;
             this.audio=audio;
             this.onProgress=onProgress;
+            this.probe=probe;
         }
 
         Vector3 Position=>survivor.transform.position;
-
-        public void Select(Tool tool)
-        {
-            Selected=tool;
-            hud.Refresh(rules);
-        }
-
-        public void SelectNextPiece(){Select(rules.RequiredPiece);}
+        bool Warm=>rules.WarmAt(Position.x,Position.z);
 
         /// <summary>Call every frame: tracks what the crosshair is on and lands pending blows.</summary>
         public void Tick(Ray view)
         {
-            Target=Selected==Tool.Axe?world.Nodes.Aimed(view,Position):null;
+            Target=world.Nodes.Aimed(view,Position);
+            bed=Target==null?AimedBed(view):null;
             if(Target==null)world.Marker.Hide();
             else
             {
@@ -73,15 +76,21 @@ namespace Wildhaven
             if(Harvest(node))Commit();
         }
 
-        /// <summary>Uses the selected tool. Held input is fine: a short cooldown paces repeats.</summary>
+        /// <summary>Stops tracking, for while the survivor is busy building.</summary>
+        public void Rest()
+        {
+            Target=null;
+            bed=null;
+            world.Marker.Hide();
+        }
+
+        /// <summary>Uses what the crosshair is on. Held input is fine: a short cooldown paces repeats.</summary>
         public void Interact()
         {
             if(Time.unscaledTime<readyAt)return;
             readyAt=Time.unscaledTime+CooldownSeconds;
-
-            if(Selected==Tool.Axe){SwingAxe();return;}
-            bool changed=Selected==Tool.Campfire?LightFire():BuildPiece();
-            if(changed)Commit();
+            if(bed!=null)Sleep();
+            else SwingAxe();
         }
 
         // Swings whether or not anything is in the way; only a swing at a target lands a blow.
@@ -97,83 +106,72 @@ namespace Wildhaven
 
         public void Eat()
         {
+            var food=rules.NextFood;
             if(!rules.TryEat())
             {
-                hud.Toast(rules.Berries==0?TextId.NoBerries:TextId.Full);
+                hud.Toast(food==null?TextId.NoFood:TextId.Full);
                 return;
             }
             audio.Eat();
-            hud.Toast(Loc.Format(TextId.Ate,Balance.BerryHunger));
+            hud.Toast(Loc.Format(TextId.Ate,Loc.Get(ResourceTexts.Name(food.Item)),food.Hunger));
             Commit();
         }
 
-        /// <summary>The prompt to show for the current tool and surroundings, or null.</summary>
+        /// <summary>The prompt to show for what the crosshair is on, or null.</summary>
         public TextId? Hint(bool exposedToCold)
         {
+            if(bed!=null&&rules.Night)return TextId.HintSleep;
             if(exposedToCold)return TextId.Cold;
-            if(Selected==Tool.Campfire)return TextId.HintFire;
-            if(Selected!=Tool.Axe)return rules.ShelterComplete?(TextId?)null:TextId.HintBuild;
             return Target==null?(TextId?)null:ResourceTexts.Hint(Target.Kind);
         }
 
-        // ---------- The tool actions. Each returns true when the game state changed. ----------
+        // ---------- The actions. Each returns true when the game state changed. ----------
 
         bool Harvest(ResourceNode node)
         {
             if(!node.Available)return false;
-            if(!rules.TryHarvest(node.Kind))return Refuse(TextId.Rest);
+            gained.Clear();
+            HarvestOutcome outcome=rules.TryHarvest(node.Id,node.Kind,gained);
+            switch(outcome)
+            {
+                case HarvestOutcome.Tired: return Refuse(TextId.Rest);
+                case HarvestOutcome.BagFull: return Refuse(TextId.BagFull);
+                case HarvestOutcome.Refused: return false;
+            }
 
-            rules.RecordHit(node.Id);
-            bool usedUp=world.Nodes.IsDepleted(node);
+            bool usedUp=outcome==HarvestOutcome.UsedUp;
             Vector3 blowDirection=node.transform.position-Position;
             world.Chips.Emit(strikePoint,-blowDirection,node.ChipColor,usedUp?FellChips:HitChips);
             if(usedUp)node.PlayDepleted(Position);
             else node.PlayHit(Position);
-            audio.Play(Tool.Axe);
+            audio.Chop();
             if(usedUp)audio.Fall();
             shakeView(usedUp?FellShake:HitShake);
-            hud.Toast(Loc.Format(TextId.Gained,node.Definition.Yield,Loc.Get(ResourceTexts.Name(node.Kind))));
+            hud.Toast(ResourceTexts.List(gained,"+"));
             return true;
         }
 
-        bool LightFire()
+        void Sleep()
         {
-            Vector3 spot=Position+survivor.transform.forward*FirePlacementDistance;
-            spot.y=IslandShape.Height(spot.x,spot.z);
-            if(!world.CanPlaceFire(spot))return Refuse(TextId.FireSpace);
-            if(!rules.TryFire(spot.x,spot.z))
-                return Refuse(Loc.Format(TextId.FireCost,Balance.FireWoodCost,Balance.FireStoneCost,Balance.MaxFires));
-
-            world.Fires.Add(spot);
-            audio.Play(Tool.Campfire);
-            hud.Toast(TextId.FireBuilt);
-            return true;
-        }
-
-        bool BuildPiece()
-        {
-            if(Vector3.Distance(Position,world.Shelter.Position)>ShelterSite.BuildReach)return Refuse(TextId.NearShelter);
-            if(rules.ShelterComplete)return Refuse(TextId.ShelterReady);
-            if(Selected!=rules.RequiredPiece)
+            switch(rules.TrySleep(Warm,rules.ShelteredAt(Position.x,Position.y,Position.z)))
             {
-                // Be helpful: switch to the right piece so the next press builds it.
-                hud.Toast(TextId.WrongPiece);
-                SelectNextPiece();
-                return false;
+                case SleepOutcome.NotNight: hud.Toast(TextId.SleepByDay); return;
+                case SleepOutcome.Exposed: hud.Toast(TextId.SleepExposed); return;
+                case SleepOutcome.Refused: return;
             }
-            if(!rules.TryBuild(Selected))return Refuse(TextId.NeedWood);
+            hud.Toast(TextId.Slept);
+            Commit();
+        }
 
-            world.Shelter.AddPiece(rules.Pieces-1);
-            audio.Play(Selected);
-            hud.Toast(rules.ShelterComplete?TextId.ShelterReady:TextId.PieceBuilt);
-            // Building must never imprison the survivor inside a newly placed wall.
-            survivor.Teleport(world.Shelter.EntrancePoint);
-            if(!rules.ShelterComplete)Selected=rules.RequiredPiece;
-            return true;
+        // The bed the crosshair is on, if the survivor stands close enough to lie down on it.
+        StructurePiece AimedBed(Ray view)
+        {
+            probe.LookSpot(view,out StructurePiece piece);
+            if(piece==null||!PieceCatalog.Get(piece.Kind).Sleepable)return null;
+            return (piece.Centre-Position).sqrMagnitude<=BedReach*BedReach?piece:null;
         }
 
         bool Refuse(TextId reason){hud.Toast(reason);return false;}
-        bool Refuse(string reason){hud.Toast(reason);return false;}
 
         void Commit()
         {

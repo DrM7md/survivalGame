@@ -4,34 +4,59 @@ using System.Collections.Generic;
 namespace Wildhaven
 {
     [Serializable]
+    public sealed class ItemRecord
+    {
+        /// <summary>An <see cref="Item"/> by number.</summary>
+        public int item;
+        public int count;
+    }
+
+    [Serializable]
     public sealed class ResourceRecord
     {
         public int id;
         public int hits;
+        /// <summary>The game minute the node was used up; it grows back from then.</summary>
+        public float goneAt;
     }
 
     [Serializable]
-    public sealed class FireRecord
+    public sealed class StructureRecord
     {
-        public float x;
-        public float z;
+        /// <summary>Value of <see cref="on"/> for a piece that stands on the ground.</summary>
+        public const int OnGround=-1;
+
+        public int id;
+        /// <summary>A <see cref="PieceKind"/> by number.</summary>
+        public int kind;
+        public float x,y,z,yaw;
+        /// <summary>Id of the piece that carries this one, or <see cref="OnGround"/>.</summary>
+        public int on=OnGround;
     }
 
     /// <summary>
     /// The saved game. Field names are the JSON schema: renaming one breaks existing saves,
-    /// so bump <see cref="CurrentVersion"/> and migrate instead.
+    /// so bump <see cref="CurrentVersion"/> and migrate instead (see <see cref="SaveMigration"/>).
     /// </summary>
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion=1;
+        public const int CurrentVersion=2;
 
         public int version=CurrentVersion;
-        public int wood=Balance.StartWood,stone=Balance.StartStone,berries=Balance.StartBerries,pieces,totalWood;
+        public int totalWood,nextStructureId;
         public float health=Balance.MaxVital,hunger=Balance.StartHunger,stamina=Balance.MaxVital,minutes=Balance.StartMinutes;
         public float x=IslandShape.SpawnX,z=IslandShape.SpawnZ,yaw;
         public bool won;
+        public List<ItemRecord> items=Inventory.Starting();
         public List<ResourceRecord> resources=new List<ResourceRecord>();
-        public List<FireRecord> fires=new List<FireRecord>();
+        public List<StructureRecord> structures=new List<StructureRecord>();
+    }
+
+    /// <summary>Just enough of any save file to tell which version wrote it.</summary>
+    [Serializable]
+    public sealed class SaveHeader
+    {
+        public int version;
     }
 }

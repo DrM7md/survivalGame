@@ -29,24 +29,34 @@ namespace Wildhaven
         public const float ColdDamagePerSecond=.35f;
         public const float FireHealingPerSecond=.8f;
 
-        // Inventory.
-        public const int MaxStack=9999;
+        // What a new journey starts with. Carry limits are in ItemCatalog.
         public const int StartWood=8;
         public const int StartStone=4;
         public const int StartBerries=3;
 
-        // Actions.
+        // Actions. What food restores is in ItemCatalog, what nodes yield in ResourceCatalog.
         public const float HarvestStaminaCost=5;
-        public const float BerryHunger=23;
-        public const float BerryHealth=5;
+        /// <summary>Hunger a night's sleep costs.</summary>
+        public const float SleepHunger=12;
 
-        // Campfires.
-        public const int FireWoodCost=4;
-        public const int FireStoneCost=2;
+        // Building. Piece sizes and costs are in PieceCatalog.
+        /// <summary>How far from the survivor a piece can be placed or dismantled.</summary>
+        public const float BuildReach=7;
+        /// <summary>Ground lower than this is too wet to build on.</summary>
+        public const float BuildDryHeight=.35f;
+        public const int MaxPieces=300;
         public const int MaxFires=6;
+        /// <summary>Share of a piece's cost given back when it is dismantled, rounded down.</summary>
+        public const float DismantleRefundShare=.5f;
+        /// <summary>A campfire warms everything within this distance.</summary>
+        public const float WarmRadius=4;
+        /// <summary>A roof shelters whoever stands under it, up to this far below.</summary>
+        public const float ShelterHeadroom=6;
 
         // Goals.
         public const int QuestWood=12;
+        /// <summary>What counts as a shelter for the first goal: this many walls or doorways, and roof panels.</summary>
+        public const int ShelterWalls=2,ShelterRoofs=1;
         public const int WinDay=2;
     }
 }

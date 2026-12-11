@@ -72,8 +72,20 @@ namespace Wildhaven
         public Material Material(string color)
         {
             if(materials.TryGetValue(color,out var material))return material;
-            material=new Material(shader){color=Hex(color),enableInstancing=true};
-            materials.Add(color,material);
+            material=Variant(color);
+            material.color=Hex(color);
+            return material;
+        }
+
+        /// <summary>
+        /// A white material of its own, kept under a name, for a caller that switches on one of
+        /// the Lit shader's options (rock colouring, the grass carpet). Made on first request.
+        /// </summary>
+        public Material Variant(string name)
+        {
+            if(materials.TryGetValue(name,out var material))return material;
+            material=new Material(shader){enableInstancing=true};
+            materials.Add(name,material);
             return material;
         }
 
@@ -90,13 +102,14 @@ namespace Wildhaven
         public static Color Linear(string html){return Hex(html).linear;}
 
         /// <summary>A scene object showing a ready-made mesh with per-vertex colours.</summary>
-        public MeshRenderer Show(Mesh mesh,string name,Transform parent,bool castShadows=true)
+        /// <param name="material">Leave out for the plain vertex-coloured material.</param>
+        public MeshRenderer Show(Mesh mesh,string name,Transform parent,bool castShadows=true,Material material=null)
         {
             var holder=new GameObject(name);
             holder.transform.SetParent(parent,false);
             holder.AddComponent<MeshFilter>().sharedMesh=mesh;
             var renderer=holder.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial=VertexColored;
+            renderer.sharedMaterial=material!=null?material:VertexColored;
             renderer.shadowCastingMode=castShadows?ShadowCastingMode.On:ShadowCastingMode.Off;
             return renderer;
         }

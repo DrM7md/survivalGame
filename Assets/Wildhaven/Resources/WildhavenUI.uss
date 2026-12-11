@@ -19,17 +19,25 @@
 .quest-title { font-size: 24px; -unity-font-style: bold; margin-top: 13px; margin-bottom: 12px; }
 .objective { font-size: 14px; white-space: normal; color: rgb(220,226,204); }
 .location { position: absolute; bottom: 190px; left: 30px; font-size: 14px; color: rgb(248,231,186); }
-.bag { position: absolute; bottom: 52px; right: 30px; width: 145px; padding: 14px 20px; }
-.resource { font-size: 16px; margin-bottom: 7px; }
-.toolbar { position: absolute; bottom: 49px; left: 50%; translate: -50% 0; }
-.toolbar-title { margin-bottom: 8px; font-size: 13px; color: rgb(240,223,181); }
+.bag { position: absolute; bottom: 52px; right: 30px; width: 172px; padding: 9px 18px; }
+.resource { font-size: 14px; height: 23px; margin: 0; padding: 0; }
+.resource.empty { color: rgba(244,241,223,0.45); }
+.toolbar { position: absolute; bottom: 44px; left: 50%; translate: -50% 0; align-items: center; }
+.toolbar-title { margin-bottom: 6px; font-size: 13px; color: rgb(240,223,181); -unity-text-align: middle-center; }
 .tool-row { flex-direction: row; background-color: rgba(31,51,40,0.94); padding: 6px; border-radius: 12px; }
-.tool { width: 88px; height: 108px; margin: 3px; padding: 6px; white-space: normal; -unity-text-align: middle-center; font-size: 13px; color: rgb(231,229,205); background-color: rgba(255,255,255,0.04); border-width: 1px; border-color: rgba(230,230,200,0.17); border-radius: 8px; }
+.tool { width: 86px; height: 122px; margin: 3px; padding: 4px; white-space: normal; -unity-text-align: middle-center; font-size: 12px; color: rgb(231,229,205); background-color: rgba(255,255,255,0.04); border-width: 1px; border-color: rgba(230,230,200,0.17); border-radius: 8px; }
 .tool:hover { background-color: rgba(221,192,122,0.18); }
 .tool.selected { border-color: rgb(229,198,133); background-color: rgba(221,192,122,0.22); color: rgb(255,226,162); }
-.hint { position: absolute; left: 50%; bottom: 216px; translate: -50% 0; background-color: rgba(25,44,32,0.9); border-radius: 7px; padding: 9px 18px; font-size: 15px; }
+.tool.lacking { color: rgba(231,229,205,0.42); }
+.tool.selected.lacking { color: rgb(236,160,140); border-color: rgb(214,130,112); }
+.build-open { min-width: 150px; min-height: 40px; padding: 8px 18px; font-size: 15px; color: rgb(240,229,199); background-color: rgba(31,51,40,0.94); border-width: 1px; border-color: rgba(223,202,151,0.3); border-radius: 10px; }
+.build-open:hover, .build-key:hover { border-color: rgb(239,213,158); }
+.build-bar { align-items: center; }
+.build-keys { flex-direction: row; margin-top: 6px; }
+.build-key { min-width: 96px; min-height: 30px; margin: 0 4px; padding: 4px 10px; font-size: 13px; color: rgb(232,215,169); background-color: rgba(31,51,40,0.94); border-width: 1px; border-color: rgba(223,202,151,0.22); border-radius: 8px; }
+.hint { position: absolute; left: 50%; bottom: 276px; -unity-text-align: middle-center; white-space: normal; translate: -50% 0; background-color: rgba(25,44,32,0.9); border-radius: 7px; padding: 9px 18px; font-size: 15px; }
 .help { position: absolute; left: 25%; right: 25%; bottom: 15px; -unity-text-align: middle-center; font-size: 12px; color: rgb(231,234,209); }
-.actions { position: absolute; bottom: 210px; right: 30px; }
+.actions { position: absolute; bottom: 300px; right: 30px; }
 .action { min-width: 125px; min-height: 52px; margin-top: 8px; background-color: rgb(45,68,46); color: rgb(245,235,204); border-width: 1px; border-color: rgb(142,151,103); border-radius: 10px; font-size: 17px; padding: 8px 13px; }
 .primary { background-color: rgb(230,203,140); color: rgb(38,57,41); -unity-font-style: bold; }
 .joystick { position: absolute; left: 55px; bottom: 58px; width: 112px; height: 112px; background-color: rgba(28,50,35,0.5); border-radius: 60px; border-width: 2px; border-color: rgba(230,213,163,0.5); align-items: center; justify-content: center; }
@@ -47,7 +55,7 @@
 .menu-button.primary { background-color: rgb(230,203,140); color: rgb(38,57,41); }
 .menu-button:hover, .action:hover { border-color: rgb(239,213,158); }
 /* Start-aligned text follows the language direction set on the root by GameHud. */
-.rtl .vital-label, .rtl .eyebrow, .rtl .quest-title, .rtl .objective, .rtl .resource, .rtl .toolbar-title, .rtl .menu-title, .rtl .menu-body, .rtl .menu-help { -unity-text-align: middle-right; }
-.ltr .vital-label, .ltr .eyebrow, .ltr .quest-title, .ltr .objective, .ltr .resource, .ltr .toolbar-title, .ltr .menu-title, .ltr .menu-body, .ltr .menu-help { -unity-text-align: middle-left; }
+.rtl .vital-label, .rtl .eyebrow, .rtl .quest-title, .rtl .objective, .rtl .resource, .rtl .menu-title, .rtl .menu-body, .rtl .menu-help { -unity-text-align: middle-right; }
+.ltr .vital-label, .ltr .eyebrow, .ltr .quest-title, .ltr .objective, .ltr .resource, .ltr .menu-title, .ltr .menu-body, .ltr .menu-help { -unity-text-align: middle-left; }
 .crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; translate: -3px -3px; border-radius: 3px; background-color: rgba(255,255,255,0.55); }
 .crosshair.on-target { width: 12px; height: 12px; translate: -6px -6px; border-radius: 6px; background-color: rgba(0,0,0,0); border-width: 2px; border-color: rgb(230,203,140); }

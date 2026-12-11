@@ -10,7 +10,7 @@ half4 _WildSkyZenith;       // a = how much night there is (stars)
 half4 _WildSkyHorizon;
 half4 _WildSunColor;        // rgb * intensity of the sun disc
 float4 _WildSunDirection;   // towards the sun
-float4 _WildMoonDirection;  // towards the moon
+float4 _WildMoonDirection;  // towards the moon; w = the share of its face that is lit
 float4 _WildSkyAxis;        // the axis the sun and moon circle
 // x = how much of the sky is cloud, y = height of the layer (m), z = 1 / size (m), w = drift speed (m/s)
 float4 _WildClouds;
@@ -19,6 +19,9 @@ float4 _WildWind;
 // Set by DetailTextures. Noise: r coarse, g medium, b fine. Water normal: ripple slopes in rg.
 TEXTURE2D(_WildNoise);        SAMPLER(sampler_WildNoise);
 TEXTURE2D(_WildWaterNormal);  SAMPLER(sampler_WildWaterNormal);
+// Set by GrassCarpet. r = height of the ground, g = how thickly grass grows there.
+TEXTURE2D(_WildGroundMap);    SAMPLER(sampler_WildGroundMap);
+float4 _WildGroundMapArea;  // xy = world position of the map's corner, z = 1 / its width in metres
 
 // How much cloud there is above a point of the map. The sky draws its clouds from this and
 // the ground takes their shadows from it, so the two always agree.
@@ -52,6 +55,37 @@ half3 WildSky(float3 direction)
     // When the sun is low, the sky on its side burns warmer than the sky opposite.
     float low = saturate(1.0 - abs(_WildSunDirection.y) * 3.5);
     return color + _WildSunColor.rgb * (pow(saturate(dot(direction, _WildSunDirection.xyz)), 5.0) * 0.1 * low);
+}
+
+// The cloud layer seen from a point when looking in a direction, laid over whatever is behind
+// it (sky, sun, stars). The sky dome draws its clouds with this and the sea reflects them with
+// it. selfShadowed spends two more texture reads on shading the clouds by their neighbours.
+half3 WildCloudLayer(half3 behind, float3 from, float3 direction, bool selfShadowed)
+{
+    // A flat layer high above, seen in perspective.
+    float2 above = from.xz + direction.xz * (_WildClouds.y / max(direction.y, 0.03));
+    half density = WildCloudDensity(above) * smoothstep(0.012, 0.17, direction.y);
+    // Looking a little way towards the light: thick cloud there means this bit is in shade.
+    half towardsLight = selfShadowed ? WildCloudDensity(above + _MainLightPosition.xz * 110.0) : density;
+    half lit = saturate(1.0 - towardsLight * 0.85 + (1.0 - density) * 0.35);
+    half3 cloud = _WildAmbientSky.rgb * 1.25 + _MainLightColor.rgb * (0.22 + 0.62 * lit);
+    // Thin edges glow when the sun is right behind them.
+    cloud += _WildSunColor.rgb * (pow(saturate(dot(direction, _WildSunDirection.xyz)), 10.0) * (1.0 - density) * 0.6);
+    // Far clouds take on the colour of the haze.
+    cloud = lerp(_WildSkyHorizon.rgb, cloud, smoothstep(0.0, 0.3, direction.y));
+    return lerp(behind, cloud, density * 0.94);
+}
+
+// Bare rock at a point in the world: layers stacked by height, split by darker cracks. The
+// mountain's steep faces and the boulders lying on them both take their colour from here, so
+// they read as one stone. relief = how the cracks and layers tilt the surface (x, z).
+half3 WildRock(float3 position, out half2 relief)
+{
+    half lumps = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, position.xz * 0.03).r;
+    half layers = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, float2(position.y * 0.22 + lumps * 0.9, dot(position.xz, float2(0.013, 0.017)))).g;
+    half cracks = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, position.xz * 0.045 + position.y * 0.03).g;
+    relief = half2(cracks, layers) - 0.5;
+    return lerp(half3(0.115, 0.105, 0.095), half3(0.30, 0.285, 0.26), layers) * lerp(0.72, 1.12, cracks);
 }
 
 // Bends a vertex in the wind. sway.x = how many metres this vertex may move, sway.y = phase,

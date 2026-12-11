@@ -3,7 +3,8 @@
 //  - you see the seabed through it, bent by the ripples and dancing with caustics;
 //  - light is absorbed with distance travelled through the water, red first, so shallows over
 //    sand come out turquoise and deep water dark blue without any colours being painted in;
-//  - the surface reflects the sky, more strongly at grazing angles, and glitters towards the sun;
+//  - the surface reflects the sky and its clouds, more strongly at grazing angles, and glitters
+//    towards the sun or the moon;
 //  - foam gathers where the water is thin against the shore and rides in on the surf.
 // Each vertex also carries the depth of the seabed under it (uv.x), used to calm the waves in
 // the shallows and to time the surf.
@@ -51,6 +52,13 @@ Shader "Wildhaven/Water"
                 float _Refraction;
                 float _SurfDepth;
             CBUFFER_END
+
+            // Phones reflect the clouds without their self-shadowing, which saves two texture reads a pixel.
+            #if defined(SHADER_API_MOBILE)
+            static const bool ShadedCloudReflection = false;
+            #else
+            static const bool ShadedCloudReflection = true;
+            #endif
 
             // Set by Sea: per wave xy = direction, z = steepness, w = wavelength in metres.
             float4 _WildWaveA;
@@ -174,7 +182,7 @@ Shader "Wildhaven/Water"
                 half fresnel = 0.02 + 0.98 * pow(1.0 - saturate(dot(normal, toEye)), 5.0);
                 float3 mirrored = reflect(-toEye, normal);
                 mirrored.y = abs(mirrored.y);
-                half3 reflection = WildSky(mirrored);
+                half3 reflection = WildCloudLayer(WildSky(mirrored), input.positionWS, mirrored, ShadedCloudReflection);
                 half3 color = lerp(body, reflection, fresnel);
                 float3 halfway = normalize(sun.direction + toEye);
                 color += sun.color * sun.shadowAttenuation * (pow(saturate(dot(normal, halfway)), 420.0) * 2.2);

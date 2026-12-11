@@ -23,24 +23,40 @@ namespace Wildhaven
         /// <summary>How far it tips when struck, in degrees.</summary>
         public float WobbleDegrees;
         public string ChipColor;
+        /// <summary>The material it is drawn with. Null for the plain vertex-coloured one.</summary>
+        public Material Surface;
         /// <summary>Blocking shape: an upright capsule, or a ball when the height is zero.</summary>
         public float ColliderRadius,ColliderHeight;
 
         /// <summary>Puts one instance into the world, with its distance version and its collider.</summary>
         public Transform Place(ShapeFactory shapes,string name,Transform parent,Vector3 position,float yaw,float scale)
         {
-            var near=shapes.Show(Mesh,name,parent);
-            var root=near.transform;
-            root.SetPositionAndRotation(position,Quaternion.Euler(0,yaw,0));
+            return Place(shapes,name,parent,position,Quaternion.Euler(0,yaw,0),scale);
+        }
+
+        /// <summary>The same, for an instance that does not stand upright.</summary>
+        public Transform Place(ShapeFactory shapes,string name,Transform parent,Vector3 position,Quaternion rotation,float scale)
+        {
+            var root=Show(shapes,name,parent,Mesh,FarMesh,Surface);
+            root.SetPositionAndRotation(position,rotation);
             root.localScale=Vector3.one*scale;
-            if(FarMesh!=null)
-            {
-                var far=shapes.Show(FarMesh,"Far",root);
-                var levels=root.gameObject.AddComponent<LODGroup>();
-                levels.SetLODs(new[]{new LOD(FullDetailShare,new Renderer[]{near}),new LOD(HiddenShare,new Renderer[]{far})});
-                levels.RecalculateBounds();
-            }
             AddCollider(root.gameObject);
+            return root;
+        }
+
+        /// <summary>
+        /// A scene object that draws a mesh up close, its lighter version at a distance and nothing
+        /// once it is too small to matter. Without a far mesh the one mesh is always drawn.
+        /// </summary>
+        public static Transform Show(ShapeFactory shapes,string name,Transform parent,Mesh mesh,Mesh farMesh,Material surface=null)
+        {
+            var near=shapes.Show(mesh,name,parent,true,surface);
+            var root=near.transform;
+            if(farMesh==null)return root;
+            var far=shapes.Show(farMesh,"Far",root,true,surface);
+            var levels=root.gameObject.AddComponent<LODGroup>();
+            levels.SetLODs(new[]{new LOD(FullDetailShare,new Renderer[]{near}),new LOD(HiddenShare,new Renderer[]{far})});
+            levels.RecalculateBounds();
             return root;
         }
 
@@ -75,8 +91,15 @@ namespace Wildhaven
         const string FrondRib="#7FA64B",FrondEdge="#4A8540",FrondEdgeDark="#3D7238",Coconut="#5F4630";
         const string Rock="#9AA39A",RockDark="#5F6763",RockWarm="#A8A294",RockPale="#B5B8B0",Moss="#6F8A4A";
         const string BushShade="#35542F",BushLight="#6C9350",Berry="#8A5F97";
+        // Boulders are the colour of the ground on a cliff, and the shader mixes the mountain's
+        // layered rock into them by this share, much as it does for the cliff itself.
+        const string BoulderUnder="#5C584F";
+        const float BoulderRockShare=.6f;
+        static readonly string[] StoneTops={Rock,RockWarm,RockPale},BoulderTops={IslandTerrain.CliffColor};
+        static readonly int RockProperty=Shader.PropertyToID("_Rock");
 
         readonly ShapeFactory shapes;
+        readonly Material mountainRock;
         readonly MeshBuilder builder=new MeshBuilder();
         readonly List<Mesh> owned=new List<Mesh>();
         readonly List<Vector3> path=new List<Vector3>();
@@ -95,6 +118,8 @@ namespace Wildhaven
         public Flora(ShapeFactory shapes,bool lowDetail)
         {
             this.shapes=shapes;
+            mountainRock=shapes.Variant("Mountain rock");
+            mountainRock.SetFloat(RockProperty,BoulderRockShare);
             Mesh fineBall=LowPolyMeshes.Sphere(2),coarseBall=LowPolyMeshes.Sphere(1),rockBall=LowPolyMeshes.Sphere(3);
             var fine=new Tessellation{Ball=fineBall,RockBall=rockBall,TubeSides=8,TubeRings=7,FrondSegments=8,SkirtPoints=9};
             var coarse=new Tessellation{Ball=coarseBall,RockBall=coarseBall,TubeSides=5,TubeRings=4,FrondSegments=4,SkirtPoints=6};
@@ -212,19 +237,19 @@ namespace Wildhaven
         Prop RockPile(System.Random random,Tessellation detail)
         {
             float size=random.Range(.8f,1.25f);
-            Stone(detail,random,Vector3.zero,size);
+            Stone(detail,random,Vector3.zero,size,RockDark,StoneTops,true);
             int extras=random.Next(1,3);
             for(int extra=0;extra<extras;extra++)
-                Stone(detail,random,Sideways(random,.85f*size),size*random.Range(.35f,.55f));
+                Stone(detail,random,Sideways(random,.85f*size),size*random.Range(.35f,.55f),RockDark,StoneTops,true);
             return Finish("Rock",1,0,new Prop{AimHeight=.45f*size,WobbleDegrees=2,ChipColor=Rock,ColliderRadius=.7f*size});
         }
 
         Prop Boulder(System.Random random,Tessellation detail)
         {
             float size=random.Range(1.8f,3.4f);
-            Stone(detail,random,Vector3.zero,size);
-            Stone(detail,random,Sideways(random,.8f*size),size*random.Range(.4f,.6f));
-            return Finish("Boulder",1,0,new Prop{ColliderRadius=.8f*size});
+            Stone(detail,random,Vector3.zero,size,BoulderUnder,BoulderTops,false);
+            Stone(detail,random,Sideways(random,.8f*size),size*random.Range(.4f,.6f),BoulderUnder,BoulderTops,false);
+            return Finish("Boulder",1,0,new Prop{ColliderRadius=.8f*size,Surface=mountainRock});
         }
 
         Prop BerryBush(System.Random random,Tessellation detail)
@@ -293,7 +318,7 @@ namespace Wildhaven
 
         // A stone: a lumpy ball with slices taken off it, which leaves the flat faces and
         // edges of broken rock. The first slice is the underside, so it sits on the ground.
-        void Stone(Tessellation detail,System.Random random,Vector3 at,float size)
+        void Stone(Tessellation detail,System.Random random,Vector3 at,float size,string under,string[] tops,bool mossy)
         {
             var extent=new Vector3(random.Range(.85f,1.15f),random.Range(.55f,.8f),random.Range(.7f,1))*size;
             cuts.Clear();
@@ -304,12 +329,12 @@ namespace Wildhaven
                 var facing=new Vector3(random.Range(-1,1f),random.Range(-.15f,1),random.Range(-1,1f)).normalized;
                 cuts.Add(new Vector4(facing.x,facing.y,facing.z,random.Range(.55f,.85f)));
             }
-            Color top=ShapeFactory.Linear(random.Pick(new[]{Rock,RockWarm,RockPale}));
+            Color top=ShapeFactory.Linear(random.Pick(tops));
             // Some stones carry moss on top.
             float moss=random.Range(-.5f,.5f);
-            if(moss>0)top=Color.Lerp(top,ShapeFactory.Linear(Moss),moss);
+            if(mossy&&moss>0)top=Color.Lerp(top,ShapeFactory.Linear(Moss),moss);
             PlantShapes.Blob(builder,detail.RockBall,at+Vector3.up*(extent.y*.45f),extent,Turned(random),.16f,random.Next(1000),
-                ShapeFactory.Linear(RockDark),top,cuts:cuts);
+                ShapeFactory.Linear(under),top,cuts:cuts);
         }
 
         static Prop TreeProp(float height)

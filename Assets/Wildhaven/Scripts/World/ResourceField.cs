@@ -6,7 +6,7 @@ namespace Wildhaven
     /// <summary>
     /// All harvestable nodes of the world: places trees, rocks and bushes and finds the one in reach.
     /// Node ids are handed out in creation order and stored in saves, so the order nodes are added
-    /// in must never change.
+    /// in must never change. Used-up nodes that regrow are checked now and then and stood up again.
     /// </summary>
     public sealed class ResourceField
     {
@@ -14,12 +14,14 @@ namespace Wildhaven
 
         // How far the crosshair may be off a node's aim point and still count as aiming at it.
         const float AimTolerance=1.15f;
+        const float RegrowthCheckSeconds=2;
 
         readonly List<ResourceNode> nodes=new List<ResourceNode>();
         readonly ShapeFactory shapes;
         readonly Flora flora;
         readonly Transform parent;
         readonly SurvivalRules rules;
+        float regrowthTimer;
 
         public ResourceField(ShapeFactory shapes,Flora flora,Transform parent,SurvivalRules rules)
         {
@@ -68,24 +70,38 @@ namespace Wildhaven
             return best;
         }
 
-        public void AddTree(Vector3 position,Prop[] variants,System.Random random)
-        {
-            AddNode(position,ResourceKind.Wood,random.Pick(variants),random,.85f,1.25f);
-        }
+        public void AddPine(Vector3 position,System.Random random){AddTree(position,NodeKind.Pine,flora.Pines,random);}
+
+        public void AddLeafyTree(Vector3 position,System.Random random){AddTree(position,NodeKind.LeafyTree,flora.LeafyTrees,random);}
+
+        public void AddPalm(Vector3 position,System.Random random){AddTree(position,NodeKind.Palm,flora.Palms,random);}
 
         public void AddRock(Vector3 position,System.Random random)
         {
-            AddNode(position,ResourceKind.Stone,random.Pick(flora.Rocks),random,.8f,1.3f);
+            AddNode(position,NodeKind.Rock,random.Pick(flora.Rocks),random,.8f,1.3f);
         }
 
         public void AddBush(Vector3 position,System.Random random)
         {
-            AddNode(position,ResourceKind.Berries,random.Pick(flora.Bushes),random,.9f,1.2f);
+            AddNode(position,NodeKind.BerryBush,random.Pick(flora.Bushes),random,.9f,1.2f);
         }
 
-        public bool IsDepleted(ResourceNode node){return rules.Hits(node.Id)>=node.MaxHits;}
+        /// <summary>Call every frame: now and then, stands up the nodes that have had time to grow back.</summary>
+        public void Tick(float deltaTime)
+        {
+            regrowthTimer+=deltaTime;
+            if(regrowthTimer<RegrowthCheckSeconds)return;
+            regrowthTimer=0;
+            foreach(var node in nodes)
+                if(!node.gameObject.activeSelf&&rules.TryRegrow(node.Id,node.Kind))node.Regrow();
+        }
 
-        void AddNode(Vector3 position,ResourceKind kind,Prop prop,System.Random random,float minScale,float maxScale)
+        void AddTree(Vector3 position,NodeKind kind,Prop[] variants,System.Random random)
+        {
+            AddNode(position,kind,random.Pick(variants),random,.85f,1.25f);
+        }
+
+        void AddNode(Vector3 position,NodeKind kind,Prop prop,System.Random random,float minScale,float maxScale)
         {
             int id=nodes.Count;
             float scale=random.Range(minScale,maxScale);
@@ -96,7 +112,7 @@ namespace Wildhaven
             node.Initialize(id,kind,prop.AimHeight*scale,prop.WobbleDegrees,prop.ChipColor);
             nodes.Add(node);
             // Nodes used up in an earlier session stay gone.
-            root.gameObject.SetActive(!IsDepleted(node));
+            root.gameObject.SetActive(!rules.IsUsedUp(id,kind));
         }
     }
 }

@@ -21,6 +21,7 @@ namespace Wildhaven
         ForestAudio sound;
         DayNightLighting lighting;
         SurvivorActions actions;
+        BuildMode build;
         AutoSaver saver;
         readonly SurvivorInput input=new SurvivorInput();
 
@@ -30,13 +31,24 @@ namespace Wildhaven
         // ---------- What the HUD reads and calls ----------
 
         public SurvivalRules Rules=>rules;
-        public Tool Selected=>actions.Selected;
+        public bool Building=>build.Active;
+        public PieceKind SelectedPiece=>build.Selected;
         public bool HasStarted {get;private set;}
         bool Playing=>HasStarted&&!paused&&!rules.Dead;
 
-        public void Select(Tool tool){actions.Select(tool);}
-        public void Interact(){if(Playing)actions.Interact();}
+        /// <summary>Gathers or uses what the crosshair is on; while building, places the piece.</summary>
+        public void Interact()
+        {
+            if(!Playing)return;
+            if(build.Active)build.Place();
+            else actions.Interact();
+        }
+
         public void Eat(){if(Playing)actions.Eat();}
+        public void ToggleBuilding(){if(Playing)build.Toggle();}
+        public void SelectPiece(PieceKind kind){if(Playing)build.Select(kind);}
+        public void RotatePiece(){if(Playing)build.Rotate();}
+        public void Dismantle(){if(Playing)build.Dismantle();}
 
         public void Resume()
         {
@@ -100,7 +112,7 @@ namespace Wildhaven
 
             RenderSetup.Apply(view,Application.isMobilePlatform);
             lighting=new DayNightLighting();
-            lighting.Apply(rules.MinuteOfDay);
+            lighting.Apply(rules.Minutes);
             sound=gameObject.AddComponent<ForestAudio>();
             sound.Initialize();
 
@@ -108,7 +120,9 @@ namespace Wildhaven
             // initialised once the actions exist.
             hud=new GameObject("HUD").AddComponent<GameHud>();
             saver=new AutoSaver(store,rules,survivor.transform,()=>hud.Toast(TextId.SaveFailed));
-            actions=new SurvivorActions(rules,world,survivor,hud,sound,saver.SaveNow,orbit.Shake);
+            var probe=new BuildProbe(survivor.transform);
+            actions=new SurvivorActions(rules,world,survivor,probe,hud,sound,saver.SaveNow,orbit.Shake);
+            build=new BuildMode(rules,world,survivor.transform,probe,hud,sound,saver.SaveNow);
             hud.Initialize(this);
 
             if(!string.IsNullOrEmpty(store.Warning))hud.Toast(TextId.SaveRecovered);
@@ -147,27 +161,40 @@ namespace Wildhaven
             bool running=survivor.Step(input.Move,orbit.Yaw,input.Sprint&&rules.CanSprint,input.Jump,deltaTime);
 
             Vector3 position=survivor.transform.position;
-            bool warm=world.Fires.WarmAt(position);
-            bool sheltered=rules.ShelterComplete&&world.Shelter.Contains(position);
+            bool warm=rules.WarmAt(position.x,position.z);
+            bool sheltered=rules.ShelteredAt(position.x,position.y,position.z);
             rules.Tick(deltaTime,running,warm,sheltered);
 
-            actions.Tick(orbit.AimRay);
-            HandleActions();
-            hud.SetAiming(actions.Target!=null);
+            if(input.Build)build.Toggle();
+            if(build.Active)HandleBuilding();
+            else HandleGathering();
+            if(input.Eat)actions.Eat();
+            world.Nodes.Tick(deltaTime);
             world.Fires.Animate(Time.time);
-            lighting.Apply(rules.MinuteOfDay);
+            lighting.Apply(rules.Minutes);
             hud.UpdateStick(input);
             RefreshHud(deltaTime,rules.Night&&!warm&&!sheltered);
             saver.Tick(deltaTime);
             CheckOutcome();
         }
 
-        void HandleActions()
+        void HandleGathering()
         {
-            if(input.Selection==SurvivorInput.NextPieceSelection)actions.SelectNextPiece();
-            else if(input.Selection>=0)actions.Select((Tool)input.Selection);
+            actions.Tick(orbit.AimRay);
             if(input.Interact)actions.Interact();
-            if(input.Eat)actions.Eat();
+            hud.SetAiming(actions.OnTarget);
+        }
+
+        void HandleBuilding()
+        {
+            actions.Rest();
+            if(input.Selection>=0)build.SelectSlot(input.Selection);
+            if(input.Cycle!=0)build.Cycle(input.Cycle);
+            if(input.Rotate)build.Rotate();
+            build.Tick(orbit.AimRay,orbit.Yaw);
+            if(input.Interact)build.Place();
+            if(input.Dismantle)build.Dismantle();
+            hud.SetAiming(false);
         }
 
         // Vitals change slowly, so the HUD text is refreshed a few times a second, not every frame.
@@ -177,7 +204,8 @@ namespace Wildhaven
             if(hudTimer<=HudRefreshSeconds)return;
             hudTimer=0;
             hud.Refresh(rules);
-            hud.SetHint(actions.Hint(exposedToCold));
+            if(build.Active)hud.SetHint(build.Hint());
+            else hud.SetHint(actions.Hint(exposedToCold));
         }
 
         void CheckOutcome()
@@ -231,6 +259,11 @@ namespace Wildhaven
         void OnApplicationQuit()
         {
             if(saver!=null)saver.SaveNow();
+        }
+
+        void OnDestroy()
+        {
+            build?.Dispose();
         }
     }
 }

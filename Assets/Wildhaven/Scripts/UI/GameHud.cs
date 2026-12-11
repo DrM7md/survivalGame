@@ -11,21 +11,22 @@ namespace Wildhaven
     /// </summary>
     public sealed class GameHud : MonoBehaviour
     {
-        const int ToolCount=5,StickTravel=24;
+        const int StickTravel=24;
         const float ToastSeconds=3;
-        static readonly TextId[] ToolNames={TextId.Axe,TextId.Floor,TextId.Wall,TextId.Roof,TextId.Fire};
 
         GameSession game;
         PanelSettings panel;
-        VisualElement root,safe,hud,menu,toast,stick,crosshair;
-        Label health,hunger,stamina,wood,stone,berries,day,objective,hint,toastLabel,menuTitle,menuBody;
+        VisualElement root,safe,hud,menu,toast,stick,crosshair,buildBar;
+        Label health,hunger,stamina,day,objective,hint,toastLabel,menuTitle,menuBody;
         VisualElement healthFill,hungerFill,staminaFill;
-        Button resume,restart,mute;
-        readonly Button[] tools=new Button[ToolCount];
+        Button resume,restart,mute,buildOpen;
+        // One line of the bag per item and one button of the build menu per piece, in catalogue order.
+        readonly Label[] bag=new Label[ItemCatalog.All.Length];
+        readonly Button[] pieces=new Button[PieceCatalog.All.Length];
 
         // State that must survive a rebuild.
         bool menuShown=true,menuDead,muted,confirmReset;
-        TextId? currentHint;
+        string currentHint;
         float toastUntil;
         int lastWidth,lastHeight;
 
@@ -70,7 +71,7 @@ namespace Wildhaven
             hud=Element("hud",safe);
             BuildTopBar();
             BuildStatusPanels();
-            BuildToolbar();
+            BuildBuildMenu();
             crosshair=Element("crosshair",hud);
             crosshair.pickingMode=PickingMode.Ignore;
             BuildTouchControls();
@@ -109,32 +110,30 @@ namespace Wildhaven
 
             Text(Loc.Get(TextId.Location),"location",hud);
 
-            var bag=Element("bag card",hud);
-            wood=Text("","resource",bag);
-            stone=Text("","resource",bag);
-            berries=Text("","resource",bag);
+            var card=Element("bag card",hud);
+            for(int i=0;i<bag.Length;i++)bag[i]=Text("","resource",card);
         }
 
-        void BuildToolbar()
+        // The build menu sits where a tool belt would: closed, it is a single button; open, it
+        // lists every piece with its number key and cost, and the keys that act on a piece.
+        void BuildBuildMenu()
         {
-            string woodName=Loc.Get(TextId.Wood),stoneName=Loc.Get(TextId.Stone);
-            string[] costs=
-            {
-                Loc.Get(TextId.Harvest),
-                ShelterPlan.WoodCost(Tool.Floor)+" "+woodName,
-                ShelterPlan.WoodCost(Tool.Wall)+" "+woodName,
-                ShelterPlan.WoodCost(Tool.Roof)+" "+woodName,
-                Balance.FireWoodCost+" "+woodName+" + "+Balance.FireStoneCost+" "+stoneName,
-            };
-
             var toolbar=Element("toolbar",hud);
-            Text(Loc.Get(TextId.Tools),"toolbar-title",toolbar);
-            var row=Element("tool-row",toolbar);
-            for(int i=0;i<ToolCount;i++)
+            buildOpen=Button(Loc.Get(TextId.BuildOpen),game.ToggleBuilding,toolbar,"build-open");
+
+            buildBar=Element("build-bar",toolbar);
+            Text(Loc.Get(TextId.BuildTitle),"toolbar-title",buildBar);
+            var row=Element("tool-row",buildBar);
+            for(int i=0;i<pieces.Length;i++)
             {
-                int index=i;
-                tools[i]=Button((i+1)+"\n"+Loc.Get(ToolNames[i])+"\n"+costs[i],()=>game.Select((Tool)index),row,"tool");
+                var definition=PieceCatalog.All[i];
+                string label=(i+1)+"\n"+Loc.Get(BuildTexts.Name(definition.Kind))+"\n"+ResourceTexts.List(definition.Cost,lines:true);
+                pieces[i]=Button(label,()=>game.SelectPiece(definition.Kind),row,"tool");
             }
+            var keys=Element("build-keys",buildBar);
+            Button(Loc.Get(TextId.BuildRotate),game.RotatePiece,keys,"build-key");
+            Button(Loc.Get(TextId.BuildDismantle),game.Dismantle,keys,"build-key");
+            Button(Loc.Get(TextId.BuildExit),game.ToggleBuilding,keys,"build-key");
             hint=Text("","hint",hud);
             Text(Loc.Get(Application.isMobilePlatform?TextId.TouchHelp:TextId.DesktopHelp),"help",hud);
         }
@@ -150,6 +149,7 @@ namespace Wildhaven
             var actions=Element("actions",hud);
             Button(Loc.Get(TextId.Interact),game.Interact,actions,"action primary");
             Button(Loc.Get(TextId.Eat),game.Eat,actions,"action");
+            Button(Loc.Get(TextId.BuildTouch),game.ToggleBuilding,actions,"action");
 
             if(Application.isMobilePlatform)return;
             joystick.style.display=DisplayStyle.None;
@@ -238,9 +238,13 @@ namespace Wildhaven
             ShowVital(health,healthFill,TextId.Health,rules.Health);
             ShowVital(hunger,hungerFill,TextId.Hunger,rules.Hunger);
             ShowVital(stamina,staminaFill,TextId.Stamina,rules.Stamina);
-            Show(wood,Loc.Get(TextId.Wood)+"   "+rules.Wood);
-            Show(stone,Loc.Get(TextId.Stone)+"   "+rules.Stone);
-            Show(berries,Loc.Get(TextId.Berries)+"   "+rules.Berries);
+            for(int i=0;i<bag.Length;i++)
+            {
+                var item=ItemCatalog.All[i];
+                int count=rules.Bag.Count(item.Item);
+                Show(bag[i],Loc.Get(ResourceTexts.Name(item.Item))+"   "+count+"/"+item.MaxCarry);
+                bag[i].EnableInClassList("empty",count==0);
+            }
 
             int minutes=(int)rules.MinuteOfDay;
             string clock=(minutes/60).ToString("00")+":"+(minutes%60).ToString("00");
@@ -248,11 +252,19 @@ namespace Wildhaven
 
             Show(objective,
                 Goal(rules.TotalWood>=Balance.QuestWood,Loc.Format(TextId.CollectWood,Balance.QuestWood))+"\n"+
-                Goal(rules.ShelterComplete,Loc.Get(TextId.BuildShelter))+"  "+rules.Pieces+"/"+ShelterPlan.PieceCount+"\n"+
-                Goal(rules.Fires.Count>0,Loc.Get(TextId.LightFire))+"\n"+
+                Goal(rules.HasShelter,Loc.Get(TextId.BuildShelter))+"\n"+
+                Goal(rules.HasFire,Loc.Get(TextId.LightFire))+"\n"+
                 Goal(rules.Won,Loc.Get(TextId.SurviveNight)));
 
-            for(int i=0;i<ToolCount;i++)tools[i].EnableInClassList("selected",(int)game.Selected==i);
+            bool building=game.Building;
+            buildBar.style.display=building?DisplayStyle.Flex:DisplayStyle.None;
+            buildOpen.style.display=building?DisplayStyle.None:DisplayStyle.Flex;
+            for(int i=0;i<pieces.Length;i++)
+            {
+                var definition=PieceCatalog.All[i];
+                pieces[i].EnableInClassList("selected",building&&game.SelectedPiece==definition.Kind);
+                pieces[i].EnableInClassList("lacking",!rules.Bag.Has(definition.Cost));
+            }
         }
 
         static void ShowVital(Label label,VisualElement fill,TextId name,float value)
@@ -266,11 +278,14 @@ namespace Wildhaven
         /// <summary>Lights up the crosshair while something harvestable is under it.</summary>
         public void SetAiming(bool onTarget){crosshair.EnableInClassList("on-target",onTarget);}
 
-        public void SetHint(TextId? text)
+        public void SetHint(TextId? text){SetHint(text.HasValue?Loc.Get(text.Value):null);}
+
+        /// <summary>Shows a prompt built by the caller, in logical order; null hides it.</summary>
+        public void SetHint(string logical)
         {
-            currentHint=text;
-            hint.style.display=text.HasValue?DisplayStyle.Flex:DisplayStyle.None;
-            if(text.HasValue)Show(hint,Loc.Get(text.Value));
+            currentHint=logical;
+            hint.style.display=logical!=null?DisplayStyle.Flex:DisplayStyle.None;
+            if(logical!=null)Show(hint,logical);
         }
 
         public void Toast(TextId text){Toast(Loc.Get(text));}

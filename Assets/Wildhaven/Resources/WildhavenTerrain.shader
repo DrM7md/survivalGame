@@ -74,14 +74,12 @@ Shader "Wildhaven/Terrain"
                 half grain = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, position.xz * 0.9).b;
                 half3 albedo = input.color.rgb * lerp(0.86, 1.12, blotch.r) * lerp(0.93, 1.07, grain * distanceFade + 0.5 * (1 - distanceFade));
 
-                // Steep ground is bare rock: layers stacked by height, split by darker cracks.
+                // Steep ground is bare rock.
                 half rock = (1 - sand) * smoothstep(0.84, 0.64, normal.y);
-                half lumps = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, position.xz * 0.03).r;
-                half layers = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, float2(position.y * 0.22 + lumps * 0.9, dot(position.xz, float2(0.013, 0.017)))).g;
-                half cracks = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, position.xz * 0.045 + position.y * 0.03).g;
-                half3 stone = lerp(half3(0.115, 0.105, 0.095), half3(0.30, 0.285, 0.26), layers) * lerp(0.72, 1.12, cracks);
+                half2 relief;
+                half3 stone = WildRock(position, relief);
                 albedo = lerp(albedo, stone * lerp(0.9, 1.1, grain), rock * 0.9);
-                normal = normalize(normal + half3(cracks - 0.5, 0, layers - 0.5) * (0.7 * rock));
+                normal = normalize(normal + half3(relief.x, 0, relief.y) * (0.7 * rock));
                 // Grass is patchy: lusher in places, drier in others.
                 half patches = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, position.xz * 0.11).g;
                 albedo *= lerp(1.0, lerp(0.84, 1.14, patches), (1 - sand) * (1 - rock));

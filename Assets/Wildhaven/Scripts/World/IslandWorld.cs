@@ -3,14 +3,15 @@ using UnityEngine;
 namespace Wildhaven
 {
     /// <summary>
-    /// Builds the island and owns its parts: ground, sea, sky dressing, plants, resources, the
-    /// shelter site and campfires. Generation is deterministic (fixed seed), and saves depend on
+    /// Builds the island and owns its parts: ground, sea, sky dressing, plants, resources and
+    /// whatever the player has built. Generation is deterministic (fixed seed), and saves depend on
     /// that: the order of the random draws and of the resource nodes below must not change.
     /// </summary>
     public sealed class IslandWorld : MonoBehaviour
     {
         const int Seed=4729;
-        const float FireResourceClearance=1.2f,FireDryHeight=.6f,FireMaxSlope=.45f;
+        // Half the side of the trampled square at the camp plot where no grass grows.
+        const float CampClearing=2.4f;
         // The wind blows towards the north-east; x and z of a unit vector.
         static readonly Vector2 WindDirection=new Vector2(.8f,.6f);
         const float WindStrength=1;
@@ -21,10 +22,11 @@ namespace Wildhaven
         Sea sea;
         Flora flora;
         Meadow meadow;
+        GrassCarpet carpet;
 
         public ShapeFactory Shapes {get;private set;}
         public ResourceField Nodes {get;private set;}
-        public ShelterSite Shelter {get;private set;}
+        public Structures Structures {get;private set;}
         public Campfires Fires {get;private set;}
         public ChipBurst Chips {get;private set;}
         public TargetMarker Marker {get;private set;}
@@ -46,15 +48,17 @@ namespace Wildhaven
             Chips.Initialize(Shapes);
             Marker=Child("Target marker").gameObject.AddComponent<TargetMarker>();
             Marker.Initialize(Shapes);
-            Shelter=new ShelterSite(Shapes,transform,OnGround(IslandShape.CampX,IslandShape.CampZ));
-            Fires=new Campfires(Shapes,transform);
+            Fires=new Campfires(Shapes);
+            Structures=new Structures(Shapes,Child("Structures"),Fires,Application.isMobilePlatform);
 
             var random=new System.Random(Seed);
             PlaceStarterResources(random);
             ScatterResources(random);
             ScatterBoulders();
             meadow=new Meadow();
-            meadow.Grow(Shapes,Child("Grass"),Shelter.InClearing);
+            meadow.Grow(Shapes,Child("Grass"),InCampClearing);
+            carpet=Child("Grass carpet").gameObject.AddComponent<GrassCarpet>();
+            carpet.Initialize(Shapes,InCampClearing);
             RestoreProgress(rules);
         }
 
@@ -65,19 +69,17 @@ namespace Wildhaven
             sea?.Dispose();
             flora?.Dispose();
             meadow?.Dispose();
+            Structures?.Dispose();
             Shapes?.Dispose();
         }
 
         /// <summary>The point on the ground at these map coordinates.</summary>
         public static Vector3 OnGround(float x,float z){return new Vector3(x,IslandShape.Height(x,z),z);}
 
-        /// <summary>A dry, fairly level spot clear of the shelter, resources and other fires.</summary>
-        public bool CanPlaceFire(Vector3 point)
+        // The level plot a short walk from the beach, kept bare as an obvious first place to build.
+        static bool InCampClearing(Vector3 point)
         {
-            if(IslandShape.Height(point.x,point.z)<FireDryHeight||IslandShape.Slope(point.x,point.z)>FireMaxSlope)return false;
-            if(Shelter.BlocksFire(point))return false;
-            if(Nodes.Closest(point,FireResourceClearance)!=null)return false;
-            return !Fires.TooCloseToAnother(point);
+            return Mathf.Abs(point.x-IslandShape.CampX)<CampClearing&&Mathf.Abs(point.z-IslandShape.CampZ)<CampClearing;
         }
 
         // ---------- Generation steps ----------
@@ -93,9 +95,9 @@ namespace Wildhaven
         void PlaceStarterResources(System.Random random)
         {
             float x=IslandShape.CampX,z=IslandShape.CampZ;
-            Nodes.AddTree(OnGround(x-8,z+5),flora.LeafyTrees,random);
-            Nodes.AddTree(OnGround(x+9,z+2),flora.Pines,random);
-            Nodes.AddTree(OnGround(x-7,z-7),flora.Palms,random);
+            Nodes.AddLeafyTree(OnGround(x-8,z+5),random);
+            Nodes.AddPine(OnGround(x+9,z+2),random);
+            Nodes.AddPalm(OnGround(x-7,z-7),random);
             Nodes.AddRock(OnGround(x-4,z+8),random);
             Nodes.AddBush(OnGround(x+6,z+7),random);
             Nodes.AddBush(OnGround(x+8,z-5),random);
@@ -122,22 +124,22 @@ namespace Wildhaven
                 switch(IslandShape.BiomeFor(x,z,height,slope))
                 {
                     case Biome.Beach:
-                        if(roll<.3f)Nodes.AddTree(point,flora.Palms,random);
+                        if(roll<.3f)Nodes.AddPalm(point,random);
                         else if(roll<.36f)Nodes.AddRock(point,random);
                         break;
                     case Biome.Meadow:
-                        if(roll<.1f)Nodes.AddTree(point,flora.LeafyTrees,random);
+                        if(roll<.1f)Nodes.AddLeafyTree(point,random);
                         else if(roll<.2f)Nodes.AddBush(point,random);
                         else if(roll<.25f)Nodes.AddRock(point,random);
                         break;
                     case Biome.Forest:
-                        if(roll<.5f)Nodes.AddTree(point,flora.Pines,random);
-                        else if(roll<.75f)Nodes.AddTree(point,flora.LeafyTrees,random);
+                        if(roll<.5f)Nodes.AddPine(point,random);
+                        else if(roll<.75f)Nodes.AddLeafyTree(point,random);
                         else if(roll<.82f)Nodes.AddBush(point,random);
                         else if(roll<.87f)Nodes.AddRock(point,random);
                         break;
                     case Biome.Highland:
-                        if(roll<.3f)Nodes.AddTree(point,flora.Pines,random);
+                        if(roll<.3f)Nodes.AddPine(point,random);
                         else if(roll<.55f)Nodes.AddRock(point,random);
                         break;
                     case Biome.Peak:
@@ -153,6 +155,8 @@ namespace Wildhaven
         {
             const int attempts=900,seedOffset=77;
             const float campClearing=16,spawnClearing=7,spacing=3.5f,minHeight=.3f;
+            // How far a boulder is buried, as a share of its radius, and how fully it leans with the slope.
+            const float buried=.4f,leaning=.85f;
             var random=new System.Random(Seed+seedOffset);
             Transform parent=Child("Boulders");
             float edge=IslandShape.HalfSize-4;
@@ -173,10 +177,15 @@ namespace Wildhaven
                     case Biome.Forest:chance=.06f;break;
                     default:chance=.03f;break;
                 }
-                // Sunk into the ground, deeper on a slope, so the flat underside never shows.
-                var point=new Vector3(x,height-(.25f+slope*2)*scale,z);
+                var point=new Vector3(x,height,z);
                 if(roll>chance||Nodes.Closest(point,spacing)!=null)continue;
-                random.Pick(flora.Boulders).Place(Shapes,"Boulder",parent,point,yaw,scale);
+                // Tipped to lie along the slope and sunk in square to it, a boulder reads as
+                // rock breaking through the mountainside rather than a stone set down on top.
+                Prop boulder=random.Pick(flora.Boulders);
+                IslandShape.Gradient(x,z,out float riseX,out float riseZ);
+                Vector3 outward=Vector3.Slerp(Vector3.up,new Vector3(-riseX,1,-riseZ).normalized,leaning);
+                var rotation=Quaternion.FromToRotation(Vector3.up,outward)*Quaternion.Euler(0,yaw,0);
+                boulder.Place(Shapes,"Boulder",parent,point-outward*(buried*boulder.ColliderRadius*scale),rotation,scale);
             }
         }
 
@@ -187,8 +196,7 @@ namespace Wildhaven
 
         void RestoreProgress(SurvivalRules rules)
         {
-            for(int i=0;i<rules.Pieces;i++)Shelter.AddPiece(i);
-            foreach(var fire in rules.Fires)Fires.Add(OnGround(fire.x,fire.z));
+            foreach(var piece in rules.Structures)Structures.Add(piece);
         }
     }
 }

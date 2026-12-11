@@ -6,6 +6,8 @@ namespace Wildhaven
     /// <summary>
     /// Owns the sun, the moon and the sky, and drives all of the world's light from the game
     /// clock: direct light, the ambient colours the shaders read, the sky gradient and the fog.
+    /// The time of day places the sun; the day of the journey places the moon behind it
+    /// (see <see cref="MoonCycle"/>), which gives the moon its phases.
     /// </summary>
     public sealed class DayNightLighting
     {
@@ -47,23 +49,26 @@ namespace Wildhaven
             RenderSettings.fogMode=FogMode.ExponentialSquared;
             RenderSettings.fogDensity=FogDensity;
             RenderSettings.ambientMode=AmbientMode.Flat;
-            // The sun and moon both turn about this one axis, on opposite sides of it.
+            // The sun and moon both turn about this one axis.
             Shader.SetGlobalVector(SkyAxis,Quaternion.Euler(0,SunYaw,0)*Vector3.right);
             Shader.SetGlobalVector(CloudLayer,new Vector4(CloudCover,CloudHeight,1/CloudPatternSize,CloudDrift));
         }
 
         public void Dispose(){Object.Destroy(sky);}
 
-        public void Apply(float minuteOfDay)
+        /// <param name="minutes">Game minutes since the journey began.</param>
+        public void Apply(float minutes)
         {
-            float hour=minuteOfDay/60;
-            Vector3 towardsSun=-(Quaternion.Euler((hour-SunriseHour)/24*360,SunYaw,0)*Vector3.forward);
+            float sunAngle=(minutes%Balance.MinutesPerDay/60-SunriseHour)/24*360;
+            float phase=MoonCycle.Phase(minutes),moonLit=MoonCycle.LitShare(phase);
+            // The moon trails the sun by a full turn over its cycle: beside it when new, opposite when full.
+            Vector3 towardsSun=Towards(sunAngle),towardsMoon=Towards(sunAngle-phase*360);
             float height=towardsSun.y;
             // 0 at night, 1 in full daylight, and how close the sun is to the horizon.
             float day=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.12f,.22f,height));
             float golden=Mathf.Clamp01(1-Mathf.Abs(height-.04f)/GoldenBand);
 
-            ApplyDirectLight(towardsSun,height,golden);
+            ApplyDirectLight(towardsSun,towardsMoon,moonLit,golden);
 
             Color horizon=Color.Lerp(Color.Lerp(NightHorizon,DayHorizon,day),GoldenHorizon,golden*.7f);
             Color zenith=Color.Lerp(NightZenith,DayZenith,day);
@@ -79,20 +84,31 @@ namespace Wildhaven
             Shader.SetGlobalVector(SkyZenith,new Vector4(zenithLinear.r,zenithLinear.g,zenithLinear.b,1-day));
             Shader.SetGlobalVector(SunColor,sunDisc.linear);
             Shader.SetGlobalVector(SunDirection,towardsSun);
-            Shader.SetGlobalVector(MoonDirection,-towardsSun);
+            // The spare channel tells the sky how much of the moon's face is lit, for its halo.
+            Shader.SetGlobalVector(MoonDirection,new Vector4(towardsMoon.x,towardsMoon.y,towardsMoon.z,moonLit));
             RenderSettings.fogColor=horizon;
             RenderSettings.ambientLight=ambientSky;
         }
 
+        // The direction towards a body that has turned this many degrees about the sky's axis since rising.
+        static Vector3 Towards(float degrees){return -(Quaternion.Euler(degrees,SunYaw,0)*Vector3.forward);}
+
         // One light does both jobs: it is the sun while the sun is up and the moon otherwise.
-        // It fades to nothing at the changeover, so the swap is never seen.
-        void ApplyDirectLight(Vector3 towardsSun,float height,float golden)
+        // It fades to nothing at the changeover, so the swap is never seen. Moonlight is as
+        // strong as the moon is full and high; with no moon in the sky the night has only its
+        // ambient light.
+        void ApplyDirectLight(Vector3 towardsSun,Vector3 towardsMoon,float moonLit,float golden)
         {
-            bool sunUp=height>0;
-            float strength=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.02f,.3f,Mathf.Abs(height)));
-            light.transform.rotation=Quaternion.LookRotation(sunUp?-towardsSun:towardsSun);
+            bool sunUp=towardsSun.y>0;
+            float strength=HeightStrength(Mathf.Abs(towardsSun.y));
+            if(!sunUp)strength*=HeightStrength(towardsMoon.y)*moonLit;
             light.intensity=strength*(sunUp?NoonIntensity:MoonIntensity);
             light.color=sunUp?Color.Lerp(DaySun,GoldenSun,golden):Moon;
+            // A light that gives nothing keeps its last aim rather than turning to shine up from below.
+            if(strength>0)light.transform.rotation=Quaternion.LookRotation(sunUp?-towardsSun:-towardsMoon);
         }
+
+        // How much of its light a body gives at a height above the horizon: none while it is on it.
+        static float HeightStrength(float height){return Mathf.SmoothStep(0,1,Mathf.InverseLerp(.02f,.3f,height));}
     }
 }

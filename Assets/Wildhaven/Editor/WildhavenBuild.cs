@@ -173,13 +173,23 @@ namespace Wildhaven.Editor
         [MenuItem("Wildhaven/Run gameplay checks")]
         public static void CheckRules()
         {
-            var rules=new SurvivalRules(new SaveData{wood=30,stone=10});
-            for(int i=0;i<6;i++)if(!rules.TryBuild(rules.RequiredPiece))throw new InvalidOperationException("Shelter construction failed at "+i);
-            if(rules.TryBuild(Tool.Roof))throw new InvalidOperationException("Completed shelter accepted an extra piece");
-            if(!rules.TryFire(4,2))throw new InvalidOperationException("Campfire creation failed");
+            var rules=new SurvivalRules(new SaveData());
+            foreach(var item in ItemCatalog.All)rules.Bag.Add(item.Item,item.MaxCarry);
+            float x=IslandShape.CampX,z=IslandShape.CampZ,ground=IslandShape.CampHeight;
+            // Two walls on the level camp plot, a roof looked up at from between them, and a fire.
+            Place(rules,PieceKind.Wall,new BuildAim{X=x,Y=ground,Z=z,DirectionY=-1,BuilderX=x,BuilderZ=z});
+            Place(rules,PieceKind.Wall,new BuildAim{X=x,Y=ground,Z=z+3,DirectionY=-1,BuilderX=x,BuilderZ=z});
+            Place(rules,PieceKind.Roof,new BuildAim{X=x,Y=ground+PieceCatalog.WallHeight,Z=z+.8f,DirectionY=1,BuilderX=x,BuilderZ=z});
+            Place(rules,PieceKind.Campfire,new BuildAim{X=x+3,Y=ground,Z=z-3,DirectionY=-1,BuilderX=x,BuilderZ=z});
+            if(BuildRules.Resolve(PieceKind.Roof,new BuildAim{X=x+9,Y=ground,Z=z,DirectionY=-1,BuilderX=x+9,BuilderZ=z},rules.Structures).Allowed)
+                throw new InvalidOperationException("A roof was accepted on bare ground");
             for(int i=0;i<600;i++)rules.Tick(.25f,false,true,true);
             if(!rules.Won)throw new InvalidOperationException("Survival objective failed");
             Debug.Log("Wildhaven gameplay checks passed. Run Play Mode and device checks before shipping.");
+        }
+        static void Place(SurvivalRules rules,PieceKind kind,BuildAim aim)
+        {
+            if(rules.TryPlace(BuildRules.Resolve(kind,aim,rules.Structures))==null)throw new InvalidOperationException("Could not build: "+kind);
         }
     }
 }

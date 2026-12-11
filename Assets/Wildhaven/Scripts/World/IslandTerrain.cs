@@ -13,6 +13,8 @@ namespace Wildhaven
     {
         /// <summary>Distance between ground vertices in metres. Smaller is smoother but heavier.</summary>
         public const float CellSize=1.5f;
+        /// <summary>The colour of ground too steep for anything to grow on. Boulders share it.</summary>
+        public const string CliffColor="#857F72";
         const string ShaderName="WildhavenTerrain";
         const int ChunkCells=32;
         const int CellsPerSide=(int)(IslandShape.HalfSize*2/CellSize);
@@ -24,7 +26,7 @@ namespace Wildhaven
             {Biome.Meadow,"#89AB57"},
             {Biome.Forest,"#67894A"},
             {Biome.Highland,"#7F8C66"},
-            {Biome.Cliff,"#857F72"},
+            {Biome.Cliff,CliffColor},
             {Biome.Peak,"#C3C7C0"},
         };
 

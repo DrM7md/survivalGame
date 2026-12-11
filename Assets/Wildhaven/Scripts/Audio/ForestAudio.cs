@@ -28,7 +28,9 @@ namespace Wildhaven
             ambience.Play();
         }
 
-        public void Play(Tool tool){effects.PlayOneShot(tool==Tool.Axe?chop:build);}
+        public void Chop(){effects.PlayOneShot(chop);}
+        /// <summary>A piece being built or taken down.</summary>
+        public void Build(){effects.PlayOneShot(build);}
         /// <summary>The heavier thud of a resource being used up.</summary>
         public void Fall(){effects.PlayOneShot(fall);}
         public void Eat(){effects.PlayOneShot(eat);}

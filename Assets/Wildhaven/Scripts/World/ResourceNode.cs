@@ -19,9 +19,8 @@ namespace Wildhaven
         Quaternion restRotation;
 
         public int Id {get;private set;}
-        public ResourceDefinition Definition {get;private set;}
-        public ResourceKind Kind=>Definition.Kind;
-        public int MaxHits=>Definition.MaxHits;
+        public NodeDefinition Definition {get;private set;}
+        public NodeKind Kind=>Definition.Kind;
         /// <summary>Colour of the chips that fly off when it is struck.</summary>
         public string ChipColor {get;private set;}
         /// <summary>The point the player aims at, roughly the middle of the visible body.</summary>
@@ -31,7 +30,7 @@ namespace Wildhaven
 
         float aimHeight;
 
-        public void Initialize(int id,ResourceKind kind,float aimHeight,float wobbleDegrees,string chipColor)
+        public void Initialize(int id,NodeKind kind,float aimHeight,float wobbleDegrees,string chipColor)
         {
             Id=id;
             Definition=ResourceCatalog.Get(kind);
@@ -68,7 +67,21 @@ namespace Wildhaven
         public void PlayDepleted(Vector3 from)
         {
             Begin(Reaction.Leaving,from);
-            foreach(var body in GetComponents<Collider>())body.enabled=false;
+            SetSolid(false);
+        }
+
+        /// <summary>Stands the node up again once it has grown back.</summary>
+        public void Regrow()
+        {
+            Settle();
+            transform.localScale=restScale;
+            SetSolid(true);
+            gameObject.SetActive(true);
+        }
+
+        void SetSolid(bool solid)
+        {
+            foreach(var body in GetComponents<Collider>())body.enabled=solid;
         }
 
         void Begin(Reaction next,Vector3 from)
@@ -88,7 +101,7 @@ namespace Wildhaven
         {
             elapsed+=Time.deltaTime;
             if(reaction==Reaction.Wobble)Wobble();
-            else if(Kind==ResourceKind.Wood)Topple();
+            else if(Definition.Falls)Topple();
             else Pop();
         }
 

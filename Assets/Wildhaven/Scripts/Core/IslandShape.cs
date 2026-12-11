@@ -59,9 +59,16 @@ namespace Wildhaven
         /// <summary>Steepness as rise over run: 0 is flat, 1 is a 45 degree slope.</summary>
         public static float Slope(float x,float z)
         {
+            Gradient(x,z,out float alongX,out float alongZ);
+            return MathF.Sqrt(alongX*alongX+alongZ*alongZ);
+        }
+
+        /// <summary>How fast the ground rises towards +x and towards +z, as rise over run.</summary>
+        public static void Gradient(float x,float z,out float alongX,out float alongZ)
+        {
             const float step=1;
-            float alongX=Height(x+step,z)-Height(x-step,z),alongZ=Height(x,z+step)-Height(x,z-step);
-            return MathF.Sqrt(alongX*alongX+alongZ*alongZ)/(2*step);
+            alongX=(Height(x+step,z)-Height(x-step,z))/(2*step);
+            alongZ=(Height(x,z+step)-Height(x,z-step))/(2*step);
         }
 
         public static Biome BiomeAt(float x,float z)

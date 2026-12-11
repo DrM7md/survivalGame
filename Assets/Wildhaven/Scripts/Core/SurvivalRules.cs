@@ -3,6 +3,15 @@ using System.Collections.Generic;
 
 namespace Wildhaven
 {
+    /// <summary>How an attempt to harvest a node ended.</summary>
+    public enum HarvestOutcome { Gathered, UsedUp, Tired, BagFull, Refused }
+
+    /// <summary>How an attempt to dismantle a piece ended.</summary>
+    public enum DismantleOutcome { Done, Carrying, Refused }
+
+    /// <summary>How an attempt to sleep ended.</summary>
+    public enum SleepOutcome { Slept, NotNight, Exposed, Refused }
+
     /// <summary>
     /// The gameplay state and every rule that changes it. Engine-independent, so it is tested
     /// outside Unity; the scene and the UI only read it and ask it to act.
@@ -16,81 +25,225 @@ namespace Wildhaven
             if(save==null||save.version!=SaveData.CurrentVersion)throw new ArgumentException("Unsupported save version");
             data=save;
             Sanitize();
+            Bag=new Inventory(data.items);
         }
 
         // ---------- State ----------
 
-        public int Wood=>data.wood;
-        public int Stone=>data.stone;
-        public int Berries=>data.berries;
-        public int Pieces=>data.pieces;
+        public Inventory Bag {get;}
         public int TotalWood=>data.totalWood;
         public float Health=>data.health;
         public float Hunger=>data.hunger;
         public float Stamina=>data.stamina;
         public float Minutes=>data.minutes;
-        public IReadOnlyList<FireRecord> Fires=>data.fires;
+        public IReadOnlyList<StructureRecord> Structures=>data.structures;
 
         public bool Dead=>data.health<=0;
         public bool Won=>data.won;
         public int Day=>(int)(data.minutes/Balance.MinutesPerDay)+1;
         public float MinuteOfDay=>data.minutes%Balance.MinutesPerDay;
         public bool Night=>MinuteOfDay>=Balance.NightStartMinutes||MinuteOfDay<Balance.NightEndMinutes;
-
-        public bool ShelterComplete=>data.pieces>=ShelterPlan.PieceCount;
-        public Tool RequiredPiece=>ShelterPlan.PieceAt(data.pieces);
-        public int NextCost=>ShelterPlan.WoodCost(RequiredPiece);
         public bool CanSprint=>data.stamina>Balance.MinSprintStamina;
 
-        // ---------- Actions ----------
+        /// <summary>Enough walls and roof stand for the first goal.</summary>
+        public bool HasShelter=>Count(d=>d.Encloses)>=Balance.ShelterWalls&&Count(d=>d.Shelters)>=Balance.ShelterRoofs;
+        public bool HasFire=>Count(d=>d.Warms)>0;
 
-        public bool TryHarvest(ResourceKind kind)
+        /// <summary>How many pieces of the kinds picked out by <paramref name="match"/> stand.</summary>
+        public int Count(Func<PieceDefinition,bool> match)
         {
-            if(Dead||data.stamina<Balance.HarvestStaminaCost)return false;
-            data.stamina-=Balance.HarvestStaminaCost;
-            int yield=ResourceCatalog.Get(kind).Yield;
-            switch(kind)
+            int count=0;
+            foreach(var piece in data.structures)
+                if(match(PieceCatalog.Get((PieceKind)piece.kind)))count++;
+            return count;
+        }
+
+        /// <summary>Within the warmth of a campfire.</summary>
+        public bool WarmAt(float x,float z)
+        {
+            foreach(var piece in data.structures)
             {
-                case ResourceKind.Wood:
-                    data.wood=AddToStack(data.wood,yield);
-                    data.totalWood+=yield;
-                    break;
-                case ResourceKind.Stone:
-                    data.stone=AddToStack(data.stone,yield);
-                    break;
-                case ResourceKind.Berries:
-                    data.berries=AddToStack(data.berries,yield);
-                    break;
+                if(!PieceCatalog.Get((PieceKind)piece.kind).Warms)continue;
+                float apartX=piece.x-x,apartZ=piece.z-z;
+                if(apartX*apartX+apartZ*apartZ<Balance.WarmRadius*Balance.WarmRadius)return true;
             }
+            return false;
+        }
+
+        /// <summary>Under a roof, for someone whose feet are at height <paramref name="y"/>.</summary>
+        public bool ShelteredAt(float x,float y,float z)
+        {
+            foreach(var piece in data.structures)
+            {
+                if(!PieceCatalog.Get((PieceKind)piece.kind).Shelters)continue;
+                if(piece.y>y&&piece.y-y<Balance.ShelterHeadroom&&BuildRules.Covers(piece,x,z))return true;
+            }
+            return false;
+        }
+
+        // ---------- Gathering ----------
+
+        /// <summary>
+        /// One blow on a node. What was gained is added to <paramref name="gained"/>; a full bag
+        /// keeps what fits, and refuses the blow only when nothing would fit at all.
+        /// </summary>
+        public HarvestOutcome TryHarvest(int id,NodeKind kind,List<ItemAmount> gained=null)
+        {
+            var definition=ResourceCatalog.Get(kind);
+            if(Dead||id<0||IsUsedUp(id,kind))return HarvestOutcome.Refused;
+            if(data.stamina<Balance.HarvestStaminaCost)return HarvestOutcome.Tired;
+            bool last=Hits(id)+1>=definition.MaxHits;
+            if(!AnyFits(definition.PerHit)&&!(last&&AnyFits(definition.WhenUsedUp)))return HarvestOutcome.BagFull;
+
+            data.stamina-=Balance.HarvestStaminaCost;
+            Collect(definition.PerHit,gained);
+            if(last)Collect(definition.WhenUsedUp,gained);
+
+            var record=data.resources.Find(r=>r.id==id);
+            if(record==null)data.resources.Add(record=new ResourceRecord{id=id});
+            record.hits++;
+            if(last)record.goneAt=data.minutes;
+            return last?HarvestOutcome.UsedUp:HarvestOutcome.Gathered;
+        }
+
+        public int Hits(int id)
+        {
+            var record=data.resources.Find(r=>r.id==id);
+            return record==null?0:record.hits;
+        }
+
+        public bool IsUsedUp(int id,NodeKind kind){return Hits(id)>=ResourceCatalog.Get(kind).MaxHits;}
+
+        /// <summary>Brings a used-up node back once it has had its time to grow. True when it just returned.</summary>
+        public bool TryRegrow(int id,NodeKind kind)
+        {
+            var definition=ResourceCatalog.Get(kind);
+            if(!definition.Regrows||!IsUsedUp(id,kind))return false;
+            var record=data.resources.Find(r=>r.id==id);
+            if(data.minutes-record.goneAt<definition.RegrowDays*Balance.MinutesPerDay)return false;
+            data.resources.Remove(record);
             return true;
         }
 
-        public bool TryBuild(Tool selected)
+        bool AnyFits(ItemAmount[] yields)
         {
-            if(Dead||ShelterComplete||selected!=RequiredPiece||data.wood<NextCost)return false;
-            data.wood-=NextCost;
-            data.pieces++;
-            return true;
+            foreach(var yield in yields)
+                if(Bag.Room(yield.Item)>0)return true;
+            return false;
         }
 
-        public bool TryFire(float x,float z)
+        void Collect(ItemAmount[] yields,List<ItemAmount> gained)
         {
-            bool affordable=data.wood>=Balance.FireWoodCost&&data.stone>=Balance.FireStoneCost;
-            if(Dead||data.fires.Count>=Balance.MaxFires||!affordable||!InsideWorld(x,z))return false;
-            data.wood-=Balance.FireWoodCost;
-            data.stone-=Balance.FireStoneCost;
-            data.fires.Add(new FireRecord{x=x,z=z});
-            return true;
+            foreach(var yield in yields)
+            {
+                int added=Bag.Add(yield.Item,yield.Amount);
+                if(added==0)continue;
+                if(yield.Item==Item.Wood)data.totalWood+=added;
+                gained?.Add(new ItemAmount(yield.Item,added));
+            }
+        }
+
+        // ---------- Eating and sleeping ----------
+
+        /// <summary>The food that would be eaten next, or null when the bag holds none.</summary>
+        public ItemDefinition NextFood
+        {
+            get
+            {
+                foreach(var definition in ItemCatalog.All)
+                    if(definition.Edible&&Bag.Count(definition.Item)>0)return definition;
+                return null;
+            }
         }
 
         public bool TryEat()
         {
-            if(Dead||data.berries<=0||data.hunger>=Balance.MaxVital)return false;
-            data.berries--;
-            data.hunger=Math.Min(Balance.MaxVital,data.hunger+Balance.BerryHunger);
-            data.health=Math.Min(Balance.MaxVital,data.health+Balance.BerryHealth);
+            var food=NextFood;
+            if(Dead||food==null||data.hunger>=Balance.MaxVital)return false;
+            Bag.Spend(new[]{new ItemAmount(food.Item,1)});
+            data.hunger=Math.Min(Balance.MaxVital,data.hunger+food.Hunger);
+            data.health=Math.Min(Balance.MaxVital,data.health+food.Health);
             return true;
         }
+
+        /// <summary>Sleeps through the rest of the night. Needs a roof overhead or a fire close by.</summary>
+        public SleepOutcome TrySleep(bool warm,bool sheltered)
+        {
+            if(Dead)return SleepOutcome.Refused;
+            if(!Night)return SleepOutcome.NotNight;
+            if(!warm&&!sheltered)return SleepOutcome.Exposed;
+            float untilMorning=Balance.NightEndMinutes-MinuteOfDay;
+            if(untilMorning<=0)untilMorning+=Balance.MinutesPerDay;
+            data.minutes=Math.Min(Balance.MaxMinutes,data.minutes+untilMorning);
+            data.hunger=Math.Max(0,data.hunger-Balance.SleepHunger);
+            data.stamina=Balance.MaxVital;
+            CheckWon();
+            return SleepOutcome.Slept;
+        }
+
+        // ---------- Building ----------
+
+        /// <summary>
+        /// The full verdict on a placement: the reason found by <see cref="BuildRules"/>, or a
+        /// limit, or the bag not holding its cost.
+        /// </summary>
+        public PlacementIssue Judge(Placement placement)
+        {
+            if(!placement.Allowed)return placement.Issue;
+            var definition=PieceCatalog.Get(placement.Kind);
+            if(data.structures.Count>=Balance.MaxPieces||(definition.Warms&&Count(d=>d.Warms)>=Balance.MaxFires))return PlacementIssue.LimitReached;
+            return Bag.Has(definition.Cost)?PlacementIssue.None:PlacementIssue.CannotAfford;
+        }
+
+        /// <summary>Builds the piece and takes its cost. Returns the new piece, or null when it may not be built.</summary>
+        public StructureRecord TryPlace(Placement placement)
+        {
+            if(Dead||Judge(placement)!=PlacementIssue.None)return null;
+            // The world may have changed since the placement was worked out.
+            if(BuildRules.Check(placement.Kind,placement.X,placement.Y,placement.Z,placement.Yaw,placement.On,data.structures)!=PlacementIssue.None)return null;
+            Bag.Spend(PieceCatalog.Get(placement.Kind).Cost);
+            var piece=new StructureRecord
+            {
+                id=data.nextStructureId++,kind=(int)placement.Kind,
+                x=placement.X,y=placement.Y,z=placement.Z,yaw=placement.Yaw,on=placement.On,
+            };
+            data.structures.Add(piece);
+            return piece;
+        }
+
+        /// <summary>What dismantling a piece of this kind gives back.</summary>
+        public static void Refund(PieceKind kind,List<ItemAmount> refund)
+        {
+            foreach(var entry in PieceCatalog.Get(kind).Cost)
+            {
+                int back=(int)(entry.Amount*Balance.DismantleRefundShare);
+                if(back>0)refund.Add(new ItemAmount(entry.Item,back));
+            }
+        }
+
+        /// <summary>
+        /// Takes a piece down and returns part of its cost. A piece that carries others stays up
+        /// until they are taken down first.
+        /// </summary>
+        public DismantleOutcome TryDismantle(int id,List<ItemAmount> returned=null)
+        {
+            var piece=BuildRules.Find(data.structures,id);
+            if(Dead||piece==null)return DismantleOutcome.Refused;
+            foreach(var other in data.structures)
+                if(other.on==id)return DismantleOutcome.Carrying;
+
+            data.structures.Remove(piece);
+            var refund=new List<ItemAmount>();
+            Refund((PieceKind)piece.kind,refund);
+            foreach(var entry in refund)
+            {
+                int added=Bag.Add(entry.Item,entry.Amount);
+                if(added>0)returned?.Add(new ItemAmount(entry.Item,added));
+            }
+            return DismantleOutcome.Done;
+        }
+
+        // ---------- Time ----------
 
         /// <summary>Advances the clock and the vitals by a slice of real time.</summary>
         public void Tick(float seconds,bool running,bool warm,bool sheltered)
@@ -108,23 +261,12 @@ namespace Wildhaven
             if(Night&&!warm&&!sheltered)damage+=Balance.ColdDamagePerSecond;
             float healthRate=warm&&!starving?Balance.FireHealingPerSecond:-damage;
             data.health=ClampVital(data.health+seconds*healthRate);
-
-            if(Day>=Balance.WinDay&&ShelterComplete&&data.fires.Count>0&&!Dead)data.won=true;
+            CheckWon();
         }
 
-        // ---------- Resource nodes ----------
-
-        public int Hits(int id)
+        void CheckWon()
         {
-            var record=data.resources.Find(r=>r.id==id);
-            return record==null?0:record.hits;
-        }
-
-        public void RecordHit(int id)
-        {
-            var record=data.resources.Find(r=>r.id==id);
-            if(record==null)data.resources.Add(new ResourceRecord{id=id,hits=1});
-            else record.hits++;
+            if(Day>=Balance.WinDay&&HasShelter&&HasFire&&!Dead)data.won=true;
         }
 
         // ---------- Saving ----------
@@ -141,10 +283,7 @@ namespace Wildhaven
         // A save file is untrusted input: clamp every value into its legal range.
         void Sanitize()
         {
-            data.wood=Clamp(data.wood,0,Balance.MaxStack);
-            data.stone=Clamp(data.stone,0,Balance.MaxStack);
-            data.berries=Clamp(data.berries,0,Balance.MaxStack);
-            data.pieces=Clamp(data.pieces,0,ShelterPlan.PieceCount);
+            data.totalWood=Math.Max(0,data.totalWood);
             data.health=Safe(data.health,Balance.MaxVital,0,Balance.MaxVital);
             data.hunger=Safe(data.hunger,Balance.StartHunger,0,Balance.MaxVital);
             data.stamina=Safe(data.stamina,Balance.MaxVital,0,Balance.MaxVital);
@@ -153,23 +292,33 @@ namespace Wildhaven
             data.z=Safe(data.z,IslandShape.SpawnZ,-Balance.WorldLimit,Balance.WorldLimit);
             data.yaw=Safe(data.yaw,0,-3600,3600);
 
+            if(data.items==null)data.items=new List<ItemRecord>();
             if(data.resources==null)data.resources=new List<ResourceRecord>();
-            if(data.fires==null)data.fires=new List<FireRecord>();
-            if(data.fires.Count>Balance.MaxFires)data.fires.RemoveRange(Balance.MaxFires,data.fires.Count-Balance.MaxFires);
             data.resources.RemoveAll(r=>r==null||r.id<0||r.hits<0||r.hits>ResourceCatalog.MaxHitsOfAnyKind);
-            data.fires.RemoveAll(f=>f==null||!InsideWorld(f.x,f.z));
+            foreach(var record in data.resources)record.goneAt=Safe(record.goneAt,0,0,Balance.MaxMinutes);
+            SanitizeStructures();
+        }
+
+        void SanitizeStructures()
+        {
+            if(data.structures==null)data.structures=new List<StructureRecord>();
+            var pieces=data.structures;
+            pieces.RemoveAll(p=>p==null||p.id<0||!PieceCatalog.Known(p.kind)||!Finite(p.x)||!Finite(p.y)||!Finite(p.z)||!Finite(p.yaw)
+                ||Math.Abs(p.x)>Balance.WorldLimit||Math.Abs(p.z)>Balance.WorldLimit);
+            // Ids must be unique, and a carried piece is nothing without the piece under it.
+            for(int i=pieces.Count-1;i>=0;i--)
+                if(pieces.FindIndex(p=>p.id==pieces[i].id)!=i)pieces.RemoveAt(i);
+            while(pieces.RemoveAll(p=>p.on!=StructureRecord.OnGround&&(p.on==p.id||BuildRules.Find(pieces,p.on)==null))>0){}
+            if(pieces.Count>Balance.MaxPieces)pieces.RemoveRange(Balance.MaxPieces,pieces.Count-Balance.MaxPieces);
+            while(pieces.RemoveAll(p=>p.on!=StructureRecord.OnGround&&BuildRules.Find(pieces,p.on)==null)>0){}
+            foreach(var piece in pieces)data.nextStructureId=Math.Max(data.nextStructureId,piece.id+1);
+            data.nextStructureId=Math.Max(0,data.nextStructureId);
         }
 
         // ---------- Helpers ----------
 
-        static bool InsideWorld(float x,float z)
-        {
-            return Finite(x)&&Finite(z)&&Math.Abs(x)<=Balance.WorldLimit&&Math.Abs(z)<=Balance.WorldLimit;
-        }
-        static int AddToStack(int current,int amount){return Math.Min(Balance.MaxStack,current+amount);}
         static float ClampVital(float value){return Math.Max(0,Math.Min(Balance.MaxVital,value));}
         static bool Finite(float value){return !float.IsNaN(value)&&!float.IsInfinity(value);}
         static float Safe(float value,float fallback,float min,float max){return Finite(value)?Math.Max(min,Math.Min(max,value)):fallback;}
-        static int Clamp(int value,int min,int max){return Math.Max(min,Math.Min(max,value));}
     }
 }
