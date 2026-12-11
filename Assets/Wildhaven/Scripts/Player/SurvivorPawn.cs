@@ -10,7 +10,7 @@ namespace Wildhaven
         const float StartGrip=30,StopGrip=38,AirGrip=9;
         const float Gravity=18,MaxFallSpeed=20,GroundedPull=2,JumpSpeed=6.4f;
         const float SpawnClearance=.15f,SlopeLimitDegrees=50;
-        const float TurnRate=12,WalkCadence=9,RunCadence=13,AxeSwingRate=4;
+        const float TurnRate=12,WalkCadence=9,RunCadence=13,SwingRate=4;
 
         CharacterController controller;
         SurvivorModel model;
@@ -60,8 +60,8 @@ namespace Wildhaven
             }
             else model.Stand();
 
-            swing=Mathf.Max(0,swing-deltaTime*AxeSwingRate);
-            model.SwingAxe(swing);
+            swing=Mathf.Max(0,swing-deltaTime*SwingRate);
+            model.Swing(swing);
             return running;
         }
 
@@ -76,7 +76,11 @@ namespace Wildhaven
             else velocity=Vector3.zero;
         }
 
-        public void SwingAxe(){swing=1;}
+        /// <summary>Starts a blow with the working arm.</summary>
+        public void Swing(){swing=1;}
+
+        /// <summary>Shows or hides the stone tool in the survivor's hand.</summary>
+        public void ShowTool(bool held){model.ShowTool(held);}
 
         /// <summary>Turns at once to look at a point on the ground plane.</summary>
         public void Face(Vector3 point)

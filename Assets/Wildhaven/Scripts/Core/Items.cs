@@ -6,7 +6,7 @@ namespace Wildhaven
     /// Everything the survivor can carry. The numbers are written into saves, so never renumber
     /// or reuse one; add new items at the end.
     /// </summary>
-    public enum Item { Wood=0, Sticks=1, Stone=2, Fibre=3, Leaves=4, Berries=5, Coconut=6 }
+    public enum Item { Wood=0, Sticks=1, Stone=2, Fibre=3, Leaves=4, Berries=5, Coconut=6, Rope=7, StoneAxe=8, StonePick=9 }
 
     /// <summary>A number of one item: a yield, a cost or a refund.</summary>
     public readonly struct ItemAmount
@@ -52,8 +52,12 @@ namespace Wildhaven
             new ItemDefinition(Item.Stone,30),
             new ItemDefinition(Item.Fibre,40),
             new ItemDefinition(Item.Leaves,40),
+            new ItemDefinition(Item.Rope,20),
             new ItemDefinition(Item.Berries,20,hunger:23,health:5),
             new ItemDefinition(Item.Coconut,8,hunger:34,health:8),
+            // Tools are made in CraftCatalog; which node each one works on is in ResourceCatalog.
+            new ItemDefinition(Item.StoneAxe,1),
+            new ItemDefinition(Item.StonePick,1),
         };
 
         public static ItemDefinition Get(Item item)

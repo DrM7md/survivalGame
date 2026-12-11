@@ -70,6 +70,8 @@ namespace Wildhaven
                 case PieceKind.Beam: Beam(fine); break;
                 case PieceKind.Campfire: Campfire(fine); break;
                 case PieceKind.Bed: Bed(fine); break;
+                case PieceKind.Door: Door(fine); break;
+                case PieceKind.Crate: Crate(fine); break;
                 default: throw new ArgumentOutOfRangeException(nameof(kind),kind,"No mesh recipe for this piece");
             }
             return builder.Build(kind+(fine?"":" (far)"));
@@ -213,6 +215,56 @@ namespace Wildhaven
             for(int frond=0;frond<fronds;frond++)
                 Plank(new Vector3(0,height-.02f,-halfLength+depth*(frond+.5f)),new Vector3(halfWidth*2,.03f,depth*.8f),frond%2==0?Frond:FrondDark,.06f);
             Log(new Vector3(-halfWidth+.12f,height+.03f,halfLength-.22f),new Vector3(halfWidth-.12f,height+.03f,halfLength-.22f),.09f,ThatchPale);
+        }
+
+        // Upright split planks held by two battens and a brace, with a loop of rope to pull it by.
+        void Door(bool fine)
+        {
+            const float gap=.03f,width=PieceCatalog.DoorWidth-gap*2,height=PieceCatalog.DoorHeight-gap*2,thickness=PieceCatalog.DoorThickness;
+            const int planks=4;
+            if(!fine)
+            {
+                Plank(Vector3.zero,new Vector3(width,height,thickness),DarkPlank);
+                return;
+            }
+            float each=width/planks;
+            for(int plank=0;plank<planks;plank++)
+                Plank(new Vector3(-width/2+each*(plank+.5f),0,0),new Vector3(each-.015f,height,thickness*.6f),plank%2==0?LightPlank:DarkPlank,.06f);
+            foreach(float y in new[]{-height*.32f,height*.32f})
+                Plank(new Vector3(0,y,0),new Vector3(width-.04f,.11f,thickness),Bark);
+            builder.Add(box,Vector3.zero,Quaternion.Euler(0,0,Mathf.Atan2(height*.64f,width-.1f)*Mathf.Rad2Deg),new Vector3(Mathf.Sqrt(height*height*.41f+width*width)-.12f,.09f,thickness*.9f),Tint(BarkDark,.05f));
+            foreach(float z in new[]{-1f,1f})
+                Plank(new Vector3(width/2-.12f,0,z*thickness*.6f),new Vector3(.05f,.2f,.05f),Lashing);
+        }
+
+        // A box of split planks on corner posts, with a lid and two bands of rope.
+        void Crate(bool fine)
+        {
+            const float halfWidth=PieceCatalog.CrateWidth/2,halfDepth=PieceCatalog.CrateDepth/2,height=PieceCatalog.CrateHeight,lid=.07f,post=.07f;
+            if(!fine)
+            {
+                Plank(new Vector3(0,height/2,0),new Vector3(halfWidth*2,height,halfDepth*2),DarkPlank);
+                return;
+            }
+            const int boards=3;
+            float board=(height-lid-.04f)/boards;
+            for(int row=0;row<boards;row++)
+            {
+                float y=.04f+board*(row+.5f);
+                string color=row%2==0?LightPlank:DarkPlank;
+                foreach(float side in new[]{-1f,1f})
+                {
+                    Plank(new Vector3(0,y,side*(halfDepth-.03f)),new Vector3(halfWidth*2-.04f,board-.015f,.04f),color,.06f);
+                    Plank(new Vector3(side*(halfWidth-.03f),y,0),new Vector3(.04f,board-.015f,halfDepth*2-.04f),color,.06f);
+                }
+            }
+            Plank(new Vector3(0,.05f,0),new Vector3(halfWidth*2-.08f,.04f,halfDepth*2-.08f),DarkPlank);
+            foreach(float x in new[]{-1f,1f})
+                foreach(float z in new[]{-1f,1f})
+                    Plank(new Vector3(x*(halfWidth-post/2),(height-lid)/2,z*(halfDepth-post/2)),new Vector3(post,height-lid,post),Bark);
+            Plank(new Vector3(0,height-lid/2,0),new Vector3(halfWidth*2+.05f,lid,halfDepth*2+.05f),LightPlank,.04f);
+            foreach(float x in new[]{-halfWidth*.55f,halfWidth*.55f})
+                Plank(new Vector3(x,height/2+.005f,0),new Vector3(.06f,height+.02f,halfDepth*2+.07f),Lashing);
         }
 
         // ---------- Parts ----------

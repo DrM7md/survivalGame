@@ -33,15 +33,20 @@ namespace Wildhaven
         public SurvivalRules Rules=>rules;
         public bool Building=>build.Active;
         public PieceKind SelectedPiece=>build.Selected;
+        public bool FreePlacement=>build.FreePlacement;
         public bool HasStarted {get;private set;}
+        /// <summary>What the keys are for right now: an open panel takes them all, then building.</summary>
+        public InputMode Mode=>hud.Panel.IsOpen?InputMode.Panel:build.Active?InputMode.Build:InputMode.Play;
+        /// <summary>The key that makes a panel move one item instead of a stack is down.</summary>
+        public bool SingleHeld=>input.PanelSingle;
         bool Playing=>HasStarted&&!paused&&!rules.Dead;
 
-        /// <summary>Gathers or uses what the crosshair is on; while building, places the piece.</summary>
-        public void Interact()
+        /// <summary>The one button of a touch screen: places the piece while building, otherwise uses or strikes what the crosshair is on.</summary>
+        public void Act()
         {
             if(!Playing)return;
             if(build.Active)build.Place();
-            else actions.Interact();
+            else actions.Act();
         }
 
         public void Eat(){if(Playing)actions.Eat();}
@@ -49,6 +54,11 @@ namespace Wildhaven
         public void SelectPiece(PieceKind kind){if(Playing)build.Select(kind);}
         public void RotatePiece(){if(Playing)build.Rotate();}
         public void Dismantle(){if(Playing)build.Dismantle();}
+        public void ToggleFreePlacement(){if(Playing)build.ToggleFreePlacement();}
+        public void OpenBag(){if(Playing)hud.Panel.OpenCrafting();}
+        public void ClosePanel(){hud.Panel.Close();}
+        public void Craft(Recipe recipe){if(Playing)actions.Craft(recipe);}
+        public void Transfer(int crateId,Item item,bool intoCrate,bool single){if(Playing)actions.Transfer(crateId,item,intoCrate,single);}
 
         public void Resume()
         {
@@ -121,7 +131,7 @@ namespace Wildhaven
             hud=new GameObject("HUD").AddComponent<GameHud>();
             saver=new AutoSaver(store,rules,survivor.transform,()=>hud.Toast(TextId.SaveFailed));
             var probe=new BuildProbe(survivor.transform);
-            actions=new SurvivorActions(rules,world,survivor,probe,hud,sound,saver.SaveNow,orbit.Shake);
+            actions=new SurvivorActions(rules,world,survivor,probe,hud,sound,saver.SaveNow,orbit.Shake,crate=>hud.Panel.OpenCrate(crate));
             build=new BuildMode(rules,world,survivor.transform,probe,hud,sound,saver.SaveNow);
             hud.Initialize(this);
 
@@ -151,11 +161,12 @@ namespace Wildhaven
 
         void Update()
         {
-            input.Read(Playing);
-            LockCursor(Playing);
+            input.Read(Playing,Mode);
+            LockCursor(Playing&&Mode!=InputMode.Panel);
             if(input.Pause&&HasStarted)TogglePause();
             if(!Playing)return;
 
+            // An open panel has the keys: the survivor stands still while it is up.
             float deltaTime=Time.deltaTime;
             orbit.Look(input.Look,input.Zoom);
             bool running=survivor.Step(input.Move,orbit.Yaw,input.Sprint&&rules.CanSprint,input.Jump,deltaTime);
@@ -165,10 +176,15 @@ namespace Wildhaven
             bool sheltered=rules.ShelteredAt(position.x,position.y,position.z);
             rules.Tick(deltaTime,running,warm,sheltered);
 
-            if(input.Build)build.Toggle();
-            if(build.Active)HandleBuilding();
-            else HandleGathering();
-            if(input.Eat)actions.Eat();
+            if(hud.Panel.IsOpen)HandlePanel();
+            else
+            {
+                if(input.Build)build.Toggle();
+                if(build.Active)HandleBuilding();
+                else HandleGathering();
+                if(input.Eat)actions.Eat();
+                if(input.OpenBag)hud.Panel.OpenCrafting();
+            }
             world.Nodes.Tick(deltaTime);
             world.Fires.Animate(Time.time);
             lighting.Apply(rules.Minutes);
@@ -181,8 +197,18 @@ namespace Wildhaven
         void HandleGathering()
         {
             actions.Tick(orbit.AimRay);
+            if(input.Primary)actions.Strike();
             if(input.Interact)actions.Interact();
             hud.SetAiming(actions.OnTarget);
+        }
+
+        void HandlePanel()
+        {
+            actions.Rest();
+            hud.SetAiming(false);
+            if(input.ClosePanel){hud.Panel.Close();return;}
+            if(input.PanelStep!=Vector2Int.zero)hud.Panel.Step(input.PanelStep.x,input.PanelStep.y);
+            if(input.PanelUse)hud.Panel.Use(input.PanelSingle);
         }
 
         void HandleBuilding()
@@ -191,9 +217,10 @@ namespace Wildhaven
             if(input.Selection>=0)build.SelectSlot(input.Selection);
             if(input.Cycle!=0)build.Cycle(input.Cycle);
             if(input.Rotate)build.Rotate();
-            build.Tick(orbit.AimRay,orbit.Yaw);
-            if(input.Interact)build.Place();
+            build.Tick(orbit.AimRay,orbit.Yaw,input.FreePlace);
+            if(input.Primary)build.Place();
             if(input.Dismantle)build.Dismantle();
+            if(input.CancelBuild)build.Close();
             hud.SetAiming(false);
         }
 

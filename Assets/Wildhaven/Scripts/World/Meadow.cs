@@ -22,6 +22,8 @@ namespace Wildhaven
         static readonly string[] DuneGreens={"#B9BC76","#AAB36B"};
         static readonly string[] Petals={"#F2E7B0","#E9C46A","#E8A7B8","#F4F1EA"};
 
+        static readonly int ClearableProperty=Shader.PropertyToID("_Clearable");
+
         readonly List<Mesh> owned=new List<Mesh>();
 
         /// <param name="isClear">Spots to leave bare, such as the camp plot.</param>
@@ -30,6 +32,9 @@ namespace Wildhaven
             int attempts=Application.isMobilePlatform?MobileAttemptsPerPatch:AttemptsPerPatch;
             var random=new System.Random(Seed);
             var builder=new MeshBuilder();
+            // Its own material, so that the shader can hide the grass under whatever gets built on it.
+            var material=shapes.Variant("Meadow grass");
+            material.SetFloat(ClearableProperty,1);
             for(float z=-IslandShape.HalfSize;z<IslandShape.HalfSize;z+=PatchSize)
                 for(float x=-IslandShape.HalfSize;x<IslandShape.HalfSize;x+=PatchSize)
                 {
@@ -39,7 +44,7 @@ namespace Wildhaven
                     // Nothing reads the blades back, so only the graphics card keeps a copy.
                     mesh.UploadMeshData(true);
                     owned.Add(mesh);
-                    shapes.Show(mesh,"Grass",parent,false);
+                    shapes.Show(mesh,"Grass",parent,false,material);
                 }
         }
 

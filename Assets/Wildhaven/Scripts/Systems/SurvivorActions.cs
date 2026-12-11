@@ -6,9 +6,10 @@ using Wildhaven.Localization;
 namespace Wildhaven
 {
     /// <summary>
-    /// What the survivor does with bare hands and the axe: gather from what the crosshair is on,
-    /// eat, and sleep on a bed. Each action asks <see cref="SurvivalRules"/> first, then updates
-    /// the world, sound and HUD. Building is the business of <see cref="BuildMode"/>.
+    /// What the survivor does with bare hands and stone tools: strike what the crosshair is on to
+    /// gather from it, use a door, a crate or a bed, eat, make things by hand and move them in
+    /// and out of crates. Each action asks <see cref="SurvivalRules"/> first, then updates the
+    /// world, sound and HUD. Building is the business of <see cref="BuildMode"/>.
     /// </summary>
     public sealed class SurvivorActions
     {
@@ -19,8 +20,10 @@ namespace Wildhaven
         const int HitChips=7,FellChips=18;
         // The marker floats this far in front of the surface so it is never buried in it.
         const float MarkerStandOff=.45f;
-        // How close the survivor must be to a bed to lie down on it.
-        const float BedReach=3;
+        // How close the survivor must be to a door, a crate or a bed to use it.
+        const float UseReach=3;
+        // A door does not shut on someone standing this close to the middle of its doorway.
+        const float DoorwayClearance=.6f;
 
         readonly SurvivalRules rules;
         readonly IslandWorld world;
@@ -29,23 +32,26 @@ namespace Wildhaven
         readonly ForestAudio audio;
         readonly Action onProgress;
         readonly Action<float> shakeView;
+        readonly Action<int> openCrate;
         readonly BuildProbe probe;
         readonly List<ItemAmount> gained=new List<ItemAmount>();
         ResourceNode struck;
-        StructurePiece bed;
+        StructurePiece usable;
         Vector3 aimPoint,strikePoint;
         float readyAt,impactAt;
 
         /// <summary>The resource under the crosshair and within reach, or null.</summary>
         public ResourceNode Target {get;private set;}
-        /// <summary>Something under the crosshair can be used: a resource or a bed.</summary>
-        public bool OnTarget=>Target!=null||bed!=null;
+        /// <summary>Something under the crosshair can be struck or used.</summary>
+        public bool OnTarget=>Target!=null||usable!=null;
 
         /// <param name="onProgress">Called after any action that changed the game, so it can be saved.</param>
         /// <param name="shakeView">Jolts the camera by the given strength.</param>
-        public SurvivorActions(SurvivalRules rules,IslandWorld world,SurvivorPawn survivor,BuildProbe probe,GameHud hud,ForestAudio audio,Action onProgress,Action<float> shakeView)
+        /// <param name="openCrate">Shows what the crate with this id holds.</param>
+        public SurvivorActions(SurvivalRules rules,IslandWorld world,SurvivorPawn survivor,BuildProbe probe,GameHud hud,ForestAudio audio,Action onProgress,Action<float> shakeView,Action<int> openCrate)
         {
             this.shakeView=shakeView;
+            this.openCrate=openCrate;
             this.rules=rules;
             this.world=world;
             this.survivor=survivor;
@@ -53,6 +59,7 @@ namespace Wildhaven
             this.audio=audio;
             this.onProgress=onProgress;
             this.probe=probe;
+            ShowTool();
         }
 
         Vector3 Position=>survivor.transform.position;
@@ -62,7 +69,7 @@ namespace Wildhaven
         public void Tick(Ray view)
         {
             Target=world.Nodes.Aimed(view,Position);
-            bed=Target==null?AimedBed(view):null;
+            usable=AimedUsable(view);
             if(Target==null)world.Marker.Hide();
             else
             {
@@ -80,23 +87,28 @@ namespace Wildhaven
         public void Rest()
         {
             Target=null;
-            bed=null;
+            usable=null;
             world.Marker.Hide();
         }
 
-        /// <summary>Uses what the crosshair is on. Held input is fine: a short cooldown paces repeats.</summary>
+        /// <summary>Uses the door, crate or bed the crosshair is on.</summary>
         public void Interact()
         {
-            if(Time.unscaledTime<readyAt)return;
-            readyAt=Time.unscaledTime+CooldownSeconds;
-            if(bed!=null)Sleep();
-            else SwingAxe();
+            if(usable==null||!Ready())return;
+            var definition=PieceCatalog.Get(usable.Kind);
+            if(definition.Sleepable)Sleep();
+            else if(definition.Opens)ToggleDoor(usable);
+            else if(definition.Stores)openCrate(usable.Id);
         }
 
-        // Swings whether or not anything is in the way; only a swing at a target lands a blow.
-        void SwingAxe()
+        /// <summary>
+        /// Strikes at what the crosshair is on. Held input is fine: a short cooldown paces repeats.
+        /// The arm swings whether or not anything is there; only a swing at a target lands a blow.
+        /// </summary>
+        public void Strike()
         {
-            survivor.SwingAxe();
+            if(!Ready())return;
+            survivor.Swing();
             if(Target==null)return;
             survivor.Face(Target.transform.position);
             struck=Target;
@@ -117,12 +129,63 @@ namespace Wildhaven
             Commit();
         }
 
-        /// <summary>The prompt to show for what the crosshair is on, or null.</summary>
-        public TextId? Hint(bool exposedToCold)
+        /// <summary>The one button of a touch screen: uses what can be used, otherwise strikes.</summary>
+        public void Act()
         {
-            if(bed!=null&&rules.Night)return TextId.HintSleep;
-            if(exposedToCold)return TextId.Cold;
-            return Target==null?(TextId?)null:ResourceTexts.Hint(Target.Kind);
+            if(usable!=null)Interact();
+            else Strike();
+        }
+
+        /// <summary>Makes something by hand.</summary>
+        public void Craft(Recipe recipe)
+        {
+            switch(rules.TryCraft(recipe))
+            {
+                case CraftOutcome.Missing: hud.Toast(Loc.Format(TextId.IssueCost,ResourceTexts.List(ResourceTexts.Missing(recipe.Cost,rules.Bag)))); return;
+                case CraftOutcome.NoRoom: hud.Toast(TextId.CraftNoRoom); return;
+                case CraftOutcome.Refused: return;
+            }
+            audio.Build();
+            hud.Toast(Loc.Format(TextId.Crafted,Loc.Get(ResourceTexts.Name(recipe.Result))));
+            Commit();
+        }
+
+        /// <summary>Moves a stack, or one item of it, between the bag and a crate.</summary>
+        public void Transfer(int crateId,Item item,bool intoCrate,bool single)
+        {
+            var from=intoCrate?rules.Bag:rules.Storage(crateId);
+            if(from==null||from.Count(item)==0)return;
+            if(rules.Transfer(crateId,item,single?1:from.Count(item),intoCrate)==0)
+            {
+                hud.Toast(TextId.TransferNoRoom);
+                return;
+            }
+            Commit();
+        }
+
+        /// <summary>The prompt to show for what the crosshair is on, as logical text, or null.</summary>
+        public string Hint(bool exposedToCold)
+        {
+            TextId? use=UseHint();
+            if(use.HasValue)return ControlTexts.Prompt(use.Value,GameAction.Interact);
+            if(exposedToCold)return Loc.Get(TextId.Cold);
+            return Target==null?null:ControlTexts.Prompt(ResourceTexts.Hint(Target.Kind),GameAction.Primary);
+        }
+
+        TextId? UseHint()
+        {
+            if(usable==null)return null;
+            var definition=PieceCatalog.Get(usable.Kind);
+            if(definition.Opens)return usable.Record.open?TextId.HintDoorClose:TextId.HintDoorOpen;
+            if(definition.Stores)return TextId.HintCrate;
+            return definition.Sleepable&&rules.Night?TextId.HintSleep:(TextId?)null;
+        }
+
+        bool Ready()
+        {
+            if(Time.unscaledTime<readyAt)return false;
+            readyAt=Time.unscaledTime+CooldownSeconds;
+            return true;
         }
 
         // ---------- The actions. Each returns true when the game state changed. ----------
@@ -163,18 +226,42 @@ namespace Wildhaven
             Commit();
         }
 
-        // The bed the crosshair is on, if the survivor stands close enough to lie down on it.
-        StructurePiece AimedBed(Ray view)
+        void ToggleDoor(StructurePiece door)
+        {
+            Vector3 apart=door.Centre-Position;
+            apart.y=0;
+            if(door.Record.open&&apart.sqrMagnitude<DoorwayClearance*DoorwayClearance)
+            {
+                hud.Toast(TextId.DoorBlocked);
+                return;
+            }
+            if(!rules.TryToggleDoor(door.Id))return;
+            door.ShowOpen();
+            audio.Build();
+            Commit();
+        }
+
+        // The door, crate or bed the crosshair is on, if the survivor stands close enough to use it.
+        StructurePiece AimedUsable(Ray view)
         {
             probe.LookSpot(view,out StructurePiece piece);
-            if(piece==null||!PieceCatalog.Get(piece.Kind).Sleepable)return null;
-            return (piece.Centre-Position).sqrMagnitude<=BedReach*BedReach?piece:null;
+            if(piece==null)return null;
+            var definition=PieceCatalog.Get(piece.Kind);
+            if(!definition.Sleepable&&!definition.Opens&&!definition.Stores)return null;
+            return (piece.Centre-Position).sqrMagnitude<=UseReach*UseReach?piece:null;
+        }
+
+        // The stone tool is in the survivor's hand from the moment one is in the bag.
+        void ShowTool()
+        {
+            survivor.ShowTool(rules.Bag.Count(Item.StoneAxe)>0||rules.Bag.Count(Item.StonePick)>0);
         }
 
         bool Refuse(TextId reason){hud.Toast(reason);return false;}
 
         void Commit()
         {
+            ShowTool();
             hud.Refresh(rules);
             onProgress?.Invoke();
         }

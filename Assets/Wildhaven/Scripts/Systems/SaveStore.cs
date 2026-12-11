@@ -79,6 +79,8 @@ namespace Wildhaven
             if(header==null)throw new InvalidDataException("Empty save");
             // Saves from before free building are carried over rather than refused.
             if(header.version==SaveDataV1.Version)return SaveMigration.FromV1(JsonUtility.FromJson<SaveDataV1>(text));
+            // The second format differs from the current one only in what has been added since.
+            if(header.version==SaveMigration.Version2)return SaveMigration.FromV2(JsonUtility.FromJson<SaveData>(text));
             if(header.version!=SaveData.CurrentVersion)throw new InvalidDataException("Unsupported save format");
             return JsonUtility.FromJson<SaveData>(text);
         }

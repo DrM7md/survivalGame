@@ -32,6 +32,10 @@ namespace Wildhaven
         public float x,y,z,yaw;
         /// <summary>Id of the piece that carries this one, or <see cref="OnGround"/>.</summary>
         public int on=OnGround;
+        /// <summary>A door that stands open.</summary>
+        public bool open;
+        /// <summary>What a storage crate holds; empty for every other piece.</summary>
+        public List<ItemRecord> items=new List<ItemRecord>();
     }
 
     /// <summary>
@@ -41,10 +45,12 @@ namespace Wildhaven
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion=2;
+        public const int CurrentVersion=3;
 
         public int version=CurrentVersion;
-        public int totalWood,nextStructureId;
+        public int nextStructureId;
+        /// <summary>The quest steps reached so far, one bit per <see cref="QuestStep"/>.</summary>
+        public int quest;
         public float health=Balance.MaxVital,hunger=Balance.StartHunger,stamina=Balance.MaxVital,minutes=Balance.StartMinutes;
         public float x=IslandShape.SpawnX,z=IslandShape.SpawnZ,yaw;
         public bool won;

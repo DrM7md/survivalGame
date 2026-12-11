@@ -62,6 +62,11 @@ namespace Wildhaven
             RestoreProgress(rules);
         }
 
+        void LateUpdate()
+        {
+            Structures?.Tick();
+        }
+
         void OnDestroy()
         {
             details?.Dispose();

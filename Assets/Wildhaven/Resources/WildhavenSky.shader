@@ -25,7 +25,8 @@ Shader "Wildhaven/Sky"
             static const float MoonRadius = 0.034;
             static const float StarCells = 210.0;
             // How bright the unlit part of the moon is at night, next to the lit part.
-            static const float Earthshine = 0.012;
+            // Barely there, as in life: the dark side must not show as a disc against the sky.
+            static const float Earthshine = 0.0012;
 
             struct Varyings
             {

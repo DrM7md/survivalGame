@@ -6,11 +6,13 @@ namespace Wildhaven
     public sealed class SurvivorModel
     {
         const string Shirt="#D18645",Sleeve="#C98142",Skin="#DDB383",Hat="#E1A450",Pack="#955734",Strap="#DEBC89";
-        const string Trousers="#3D4C40",Boot="#494234",Handle="#83603E",Blade="#B3BFB6";
-        const float LegSwingDegrees=25,StepBob=.035f,AxeSwingDegrees=65;
+        const string Trousers="#3D4C40",Boot="#494234",Handle="#83603E",Blade="#8E8B80";
+        const float LegSwingDegrees=25,StepBob=.035f,ArmSwingDegrees=65;
+        static readonly Vector3 Shoulder=new Vector3(-.43f,1.33f,0);
 
         readonly ShapeFactory shapes;
-        readonly Transform root,axe;
+        readonly Transform root,arm;
+        readonly GameObject tool;
         readonly Transform[] legs=new Transform[2];
 
         public SurvivorModel(ShapeFactory shapes,Transform parent)
@@ -34,14 +36,26 @@ namespace Wildhaven
                 legs[i]=leg;
                 Cube(leg,new Vector3(0,-.24f,0),new Vector3(.24f,.5f,.25f),Trousers);
                 Cube(leg,new Vector3(0,-.53f,.08f),new Vector3(.26f,.17f,.39f),Boot);
-                Cube(root,new Vector3(side*.43f,1.03f,0),new Vector3(.2f,.65f,.23f),Sleeve);
             }
+            Cube(root,new Vector3(.43f,1.03f,0),new Vector3(.2f,.65f,.23f),Sleeve);
 
-            axe=new GameObject("Axe").transform;
-            axe.SetParent(root,false);
-            axe.localPosition=new Vector3(-.52f,.86f,.23f);
-            Cube(axe,Vector3.zero,new Vector3(.07f,.72f,.07f),Handle);
-            Cube(axe,new Vector3(-.12f,.27f,0),new Vector3(.32f,.2f,.1f),Blade);
+            // The working arm turns at the shoulder, and the stone tool, once made, swings with it.
+            arm=new GameObject("Working arm").transform;
+            arm.SetParent(root,false);
+            arm.localPosition=Shoulder;
+            Cube(arm,new Vector3(0,-.3f,0),new Vector3(.2f,.65f,.23f),Sleeve);
+            tool=new GameObject("Stone tool");
+            tool.transform.SetParent(arm,false);
+            tool.transform.localPosition=new Vector3(-.09f,-.47f,.23f);
+            Cube(tool.transform,Vector3.zero,new Vector3(.07f,.72f,.07f),Handle);
+            Cube(tool.transform,new Vector3(-.12f,.27f,0),new Vector3(.32f,.2f,.1f),Blade);
+            tool.SetActive(false);
+        }
+
+        /// <summary>Shows or hides the stone tool in the survivor's hand.</summary>
+        public void ShowTool(bool held)
+        {
+            if(tool.activeSelf!=held)tool.SetActive(held);
         }
 
         /// <summary>Poses the legs for a point in the walk cycle (radians).</summary>
@@ -59,10 +73,10 @@ namespace Wildhaven
             root.localPosition=Vector3.zero;
         }
 
-        /// <summary>Poses the axe; progress runs from 1 (swing started) down to 0 (at rest).</summary>
-        public void SwingAxe(float progress)
+        /// <summary>Poses the working arm; progress runs from 1 (swing started) down to 0 (at rest).</summary>
+        public void Swing(float progress)
         {
-            axe.localRotation=Quaternion.Euler(-Mathf.Sin(progress*Mathf.PI)*AxeSwingDegrees,0,0);
+            arm.localRotation=Quaternion.Euler(-Mathf.Sin(progress*Mathf.PI)*ArmSwingDegrees,0,0);
         }
 
         void Cube(Transform parent,Vector3 position,Vector3 scale,string color)

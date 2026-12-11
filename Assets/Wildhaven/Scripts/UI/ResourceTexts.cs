@@ -21,6 +21,9 @@ namespace Wildhaven
                 case Item.Leaves: return TextId.Leaves;
                 case Item.Berries: return TextId.Berries;
                 case Item.Coconut: return TextId.Coconut;
+                case Item.Rope: return TextId.Rope;
+                case Item.StoneAxe: return TextId.StoneAxe;
+                case Item.StonePick: return TextId.StonePick;
                 default: throw new ArgumentOutOfRangeException(nameof(item),item,null);
             }
         }
@@ -36,6 +39,18 @@ namespace Wildhaven
                 case NodeKind.BerryBush: return TextId.HintBush;
                 default: throw new ArgumentOutOfRangeException(nameof(kind),kind,null);
             }
+        }
+
+        /// <summary>What a bag still lacks of a cost.</summary>
+        public static List<ItemAmount> Missing(ItemAmount[] cost,Inventory bag)
+        {
+            var missing=new List<ItemAmount>();
+            foreach(var entry in cost)
+            {
+                int lacking=entry.Amount-bag.Count(entry.Item);
+                if(lacking>0)missing.Add(new ItemAmount(entry.Item,lacking));
+            }
+            return missing;
         }
 
         /// <summary>Amounts as logical text: "3 wood · 2 fibre", each on its own line when asked.</summary>

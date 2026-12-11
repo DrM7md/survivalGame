@@ -42,6 +42,8 @@ namespace Wildhaven
         float readyAt;
 
         public bool Active {get;private set;}
+        /// <summary>Switched on, pieces that can stand alone ignore sockets until it is switched off again.</summary>
+        public bool FreePlacement {get;private set;}
         public PieceKind Selected {get;private set;}
 
         /// <param name="onProgress">Called after anything was built or dismantled, so it can be saved.</param>
@@ -108,11 +110,24 @@ namespace Wildhaven
 
         public void Rotate(){turns++;}
 
+        public void ToggleFreePlacement()
+        {
+            FreePlacement=!FreePlacement;
+            hud.Refresh(rules);
+        }
+
+        /// <summary>Leaves building, if it is on.</summary>
+        public void Close()
+        {
+            if(Active)Toggle();
+        }
+
         // ---------- Every frame ----------
 
         /// <summary>Works out where the piece would go for this view and shows it.</summary>
         /// <param name="facing">The way the builder looks, in degrees; a freely placed piece is turned to match.</param>
-        public void Tick(Ray view,float facing)
+        /// <param name="freeHeld">The free-placement key is down, which does for a moment what the switch does for good.</param>
+        public void Tick(Ray view,float facing,bool freeHeld=false)
         {
             Vector3 spot=probe.LookSpot(view,out aimed);
             if(aimed!=null&&!WithinReach(aimed.Centre))aimed=null;
@@ -122,7 +137,7 @@ namespace Wildhaven
             {
                 X=spot.x,Y=spot.y,Z=spot.z,
                 DirectionX=view.direction.x,DirectionY=view.direction.y,DirectionZ=view.direction.z,
-                Yaw=facing,Turns=turns,BuilderX=builder.x,BuilderZ=builder.z,
+                Yaw=facing,Turns=turns,BuilderX=builder.x,BuilderZ=builder.z,Free=FreePlacement||freeHeld,
             };
             placement=BuildRules.Resolve(Selected,aim,rules.Structures);
             if(placement.Allowed&&probe.Obstructed(placement))placement.Issue=PlacementIssue.Blocked;
@@ -136,8 +151,8 @@ namespace Wildhaven
         public string Hint()
         {
             string name=Loc.Get(BuildTexts.Name(Selected));
-            string text=issue==PlacementIssue.None?Loc.Format(TextId.BuildPlace,name):BuildTexts.Issue(issue,Selected,rules.Bag);
-            if(aimed!=null)text+="\n"+Loc.Format(TextId.BuildTakeDown,Loc.Get(BuildTexts.Name(aimed.Kind)));
+            string text=issue==PlacementIssue.None?ControlTexts.Prompt(TextId.BuildPlace,GameAction.Place,name):BuildTexts.Issue(issue,Selected,rules.Bag);
+            if(aimed!=null)text+="\n"+ControlTexts.Prompt(TextId.BuildTakeDown,GameAction.Dismantle,Loc.Get(BuildTexts.Name(aimed.Kind)));
             return text;
         }
 
@@ -172,6 +187,7 @@ namespace Wildhaven
             switch(rules.TryDismantle(aimed.Id,returned))
             {
                 case DismantleOutcome.Carrying: hud.Toast(TextId.DismantleCarrying); return;
+                case DismantleOutcome.NotEmpty: hud.Toast(TextId.DismantleNotEmpty); return;
                 case DismantleOutcome.Refused: return;
             }
             world.Chips.Emit(aimed.Centre,Vector3.up,ChipColor,DismantleChips);

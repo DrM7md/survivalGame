@@ -21,7 +21,11 @@ TEXTURE2D(_WildNoise);        SAMPLER(sampler_WildNoise);
 TEXTURE2D(_WildWaterNormal);  SAMPLER(sampler_WildWaterNormal);
 // Set by GrassCarpet. r = height of the ground, g = how thickly grass grows there.
 TEXTURE2D(_WildGroundMap);    SAMPLER(sampler_WildGroundMap);
-float4 _WildGroundMapArea;  // xy = world position of the map's corner, z = 1 / its width in metres
+float4 _WildGroundMapArea;  // xy = world position of the map's corner, z = 1 / its width in metres, w = metres per texel
+float4 _WildCarpetReach;    // x = distance from the camera where the thick grass starts to thin, y = where it ends
+// Set by GroundClearing. r = 1 where something built covers the ground, so no grass shows there.
+TEXTURE2D(_WildClearMap);     SAMPLER(sampler_WildClearMap);
+float4 _WildClearMapArea;   // xy = world position of the map's corner, z = 1 / its width in metres
 
 // How much cloud there is above a point of the map. The sky draws its clouds from this and
 // the ground takes their shadows from it, so the two always agree.
@@ -74,6 +78,22 @@ half3 WildCloudLayer(half3 behind, float3 from, float3 direction, bool selfShado
     // Far clouds take on the colour of the haze.
     cloud = lerp(_WildSkyHorizon.rgb, cloud, smoothstep(0.0, 0.3, direction.y));
     return lerp(behind, cloud, density * 0.94);
+}
+
+// How much of the ground at a point is covered by something built, 0 to 1. For vertex shaders.
+float WildCleared(float2 worldXZ)
+{
+    return SAMPLE_TEXTURE2D_LOD(_WildClearMap, sampler_WildClearMap, (worldXZ - _WildClearMapArea.xy) * _WildClearMapArea.z, 0).r;
+}
+
+// Which way the ground faces at a point of the map, from the heights in the ground map.
+half3 WildGroundNormal(float2 worldXZ)
+{
+    float2 uv = (worldXZ - _WildGroundMapArea.xy) * _WildGroundMapArea.z;
+    float2 step = float2(_WildGroundMapArea.w * _WildGroundMapArea.z, 0);
+    float riseX = SAMPLE_TEXTURE2D(_WildGroundMap, sampler_WildGroundMap, uv + step.xy).r - SAMPLE_TEXTURE2D(_WildGroundMap, sampler_WildGroundMap, uv - step.xy).r;
+    float riseZ = SAMPLE_TEXTURE2D(_WildGroundMap, sampler_WildGroundMap, uv + step.yx).r - SAMPLE_TEXTURE2D(_WildGroundMap, sampler_WildGroundMap, uv - step.yx).r;
+    return normalize(half3(-riseX, 2.0 * _WildGroundMapArea.w, -riseZ));
 }
 
 // Bare rock at a point in the world: layers stacked by height, split by darker cracks. The

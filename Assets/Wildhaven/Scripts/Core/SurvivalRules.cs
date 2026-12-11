@@ -7,7 +7,7 @@ namespace Wildhaven
     public enum HarvestOutcome { Gathered, UsedUp, Tired, BagFull, Refused }
 
     /// <summary>How an attempt to dismantle a piece ended.</summary>
-    public enum DismantleOutcome { Done, Carrying, Refused }
+    public enum DismantleOutcome { Done, Carrying, Refused, NotEmpty }
 
     /// <summary>How an attempt to sleep ended.</summary>
     public enum SleepOutcome { Slept, NotNight, Exposed, Refused }
@@ -19,6 +19,7 @@ namespace Wildhaven
     public sealed class SurvivalRules
     {
         readonly SaveData data;
+        readonly Dictionary<int,Inventory> storages=new Dictionary<int,Inventory>();
 
         public SurvivalRules(SaveData save)
         {
@@ -26,12 +27,12 @@ namespace Wildhaven
             data=save;
             Sanitize();
             Bag=new Inventory(data.items);
+            UpdateQuest();
         }
 
         // ---------- State ----------
 
         public Inventory Bag {get;}
-        public int TotalWood=>data.totalWood;
         public float Health=>data.health;
         public float Hunger=>data.hunger;
         public float Stamina=>data.stamina;
@@ -92,18 +93,30 @@ namespace Wildhaven
             var definition=ResourceCatalog.Get(kind);
             if(Dead||id<0||IsUsedUp(id,kind))return HarvestOutcome.Refused;
             if(data.stamina<Balance.HarvestStaminaCost)return HarvestOutcome.Tired;
-            bool last=Hits(id)+1>=definition.MaxHits;
+            // The right tool lands several bare-handed blows in one, as far as the node has them left.
+            bool tooled=HasToolFor(kind);
+            int strikes=Math.Min(tooled?Balance.ToolStrikes:1,definition.MaxHits-Hits(id));
+            bool last=Hits(id)+strikes>=definition.MaxHits;
             if(!AnyFits(definition.PerHit)&&!(last&&AnyFits(definition.WhenUsedUp)))return HarvestOutcome.BagFull;
 
             data.stamina-=Balance.HarvestStaminaCost;
-            Collect(definition.PerHit,gained);
+            for(int strike=0;strike<strikes;strike++)Collect(definition.PerHit,gained);
+            if(tooled)Collect(definition.ToolBonus,gained);
             if(last)Collect(definition.WhenUsedUp,gained);
 
             var record=data.resources.Find(r=>r.id==id);
             if(record==null)data.resources.Add(record=new ResourceRecord{id=id});
-            record.hits++;
+            record.hits+=strikes;
             if(last)record.goneAt=data.minutes;
+            UpdateQuest();
             return last?HarvestOutcome.UsedUp:HarvestOutcome.Gathered;
+        }
+
+        /// <summary>The bag holds the tool that works this kind of node faster than bare hands.</summary>
+        public bool HasToolFor(NodeKind kind)
+        {
+            Item? tool=ResourceCatalog.Get(kind).Tool;
+            return tool.HasValue&&Bag.Count(tool.Value)>0;
         }
 
         public int Hits(int id)
@@ -137,10 +150,86 @@ namespace Wildhaven
             foreach(var yield in yields)
             {
                 int added=Bag.Add(yield.Item,yield.Amount);
-                if(added==0)continue;
-                if(yield.Item==Item.Wood)data.totalWood+=added;
-                gained?.Add(new ItemAmount(yield.Item,added));
+                if(added>0&&gained!=null)Tally(gained,yield.Item,added);
             }
+        }
+
+        // Adds to the entry the list already has for an item, so one blow reports each item once.
+        static void Tally(List<ItemAmount> list,Item item,int amount)
+        {
+            int index=list.FindIndex(entry=>entry.Item==item);
+            if(index<0)list.Add(new ItemAmount(item,amount));
+            else list[index]=new ItemAmount(item,list[index].Amount+amount);
+        }
+
+        // ---------- Crafting ----------
+
+        /// <summary>Makes something by hand from what the bag holds.</summary>
+        public CraftOutcome TryCraft(Recipe recipe)
+        {
+            if(Dead||recipe==null)return CraftOutcome.Refused;
+            if(!Bag.Has(recipe.Cost))return CraftOutcome.Missing;
+            if(Bag.Room(recipe.Result)<recipe.Amount)return CraftOutcome.NoRoom;
+            Bag.Spend(recipe.Cost);
+            Bag.Add(recipe.Result,recipe.Amount);
+            UpdateQuest();
+            return CraftOutcome.Made;
+        }
+
+        // ---------- Doors and storage ----------
+
+        /// <summary>Opens a shut door or shuts an open one. False when the piece is no door.</summary>
+        public bool TryToggleDoor(int id)
+        {
+            var piece=BuildRules.Find(data.structures,id);
+            if(Dead||piece==null||!PieceCatalog.Get((PieceKind)piece.kind).Opens)return false;
+            piece.open=!piece.open;
+            return true;
+        }
+
+        /// <summary>What a storage crate holds, or null when the piece is not one.</summary>
+        public Inventory Storage(int id)
+        {
+            if(storages.TryGetValue(id,out var storage))return storage;
+            var piece=BuildRules.Find(data.structures,id);
+            if(piece==null||!PieceCatalog.Get((PieceKind)piece.kind).Stores)return null;
+            storage=new Inventory(piece.items,Balance.CrateStackScale);
+            storages.Add(id,storage);
+            return storage;
+        }
+
+        /// <summary>
+        /// Moves items between the bag and a crate: as many of the amount as one side has and the
+        /// other has room for. Returns how many moved.
+        /// </summary>
+        public int Transfer(int crateId,Item item,int amount,bool intoCrate)
+        {
+            var storage=Storage(crateId);
+            if(Dead||storage==null||amount<=0)return 0;
+            int moved=intoCrate?Bag.MoveTo(storage,item,amount):storage.MoveTo(Bag,item,amount);
+            UpdateQuest();
+            return moved;
+        }
+
+        // ---------- The opening quest ----------
+
+        public bool Reached(QuestStep step){return (data.quest&1<<(int)step)!=0;}
+
+        // Ticks off every step the survivor has reached. A later step vouches for the ones it
+        // needed: whoever holds a tool has gathered its parts and twisted its rope.
+        void UpdateQuest()
+        {
+            Reach(QuestStep.Tool,Bag.Count(Item.StoneAxe)>0||Bag.Count(Item.StonePick)>0);
+            Reach(QuestStep.Rope,Bag.Count(Item.Rope)>0||Reached(QuestStep.Tool));
+            Reach(QuestStep.Gather,Bag.Has(QuestCatalog.GatherNeeds)||Reached(QuestStep.Tool));
+            Reach(QuestStep.Shelter,HasShelter);
+            Reach(QuestStep.Fire,HasFire);
+            Reach(QuestStep.Survive,data.won);
+        }
+
+        void Reach(QuestStep step,bool reached)
+        {
+            if(reached)data.quest|=1<<(int)step;
         }
 
         // ---------- Eating and sleeping ----------
@@ -208,6 +297,7 @@ namespace Wildhaven
                 x=placement.X,y=placement.Y,z=placement.Z,yaw=placement.Yaw,on=placement.On,
             };
             data.structures.Add(piece);
+            UpdateQuest();
             return piece;
         }
 
@@ -222,17 +312,21 @@ namespace Wildhaven
         }
 
         /// <summary>
-        /// Takes a piece down and returns part of its cost. A piece that carries others stays up
-        /// until they are taken down first.
+        /// Takes a piece down and returns part of its cost. A piece that carries others, or a
+        /// foundation that something stands on, stays up until they are taken down first; a crate
+        /// has to be emptied first, so nothing in it is lost.
         /// </summary>
         public DismantleOutcome TryDismantle(int id,List<ItemAmount> returned=null)
         {
             var piece=BuildRules.Find(data.structures,id);
             if(Dead||piece==null)return DismantleOutcome.Refused;
             foreach(var other in data.structures)
-                if(other.on==id)return DismantleOutcome.Carrying;
+                if(other.on==id||BuildRules.StandsOn(other,piece))return DismantleOutcome.Carrying;
+            var storage=Storage(id);
+            if(storage!=null&&!storage.IsEmpty)return DismantleOutcome.NotEmpty;
 
             data.structures.Remove(piece);
+            storages.Remove(id);
             var refund=new List<ItemAmount>();
             Refund((PieceKind)piece.kind,refund);
             foreach(var entry in refund)
@@ -266,7 +360,9 @@ namespace Wildhaven
 
         void CheckWon()
         {
-            if(Day>=Balance.WinDay&&HasShelter&&HasFire&&!Dead)data.won=true;
+            if(data.won||Day<Balance.WinDay||!HasShelter||!HasFire||Dead)return;
+            data.won=true;
+            UpdateQuest();
         }
 
         // ---------- Saving ----------
@@ -283,7 +379,7 @@ namespace Wildhaven
         // A save file is untrusted input: clamp every value into its legal range.
         void Sanitize()
         {
-            data.totalWood=Math.Max(0,data.totalWood);
+            data.quest&=QuestCatalog.AllBits;
             data.health=Safe(data.health,Balance.MaxVital,0,Balance.MaxVital);
             data.hunger=Safe(data.hunger,Balance.StartHunger,0,Balance.MaxVital);
             data.stamina=Safe(data.stamina,Balance.MaxVital,0,Balance.MaxVital);
@@ -311,7 +407,14 @@ namespace Wildhaven
             while(pieces.RemoveAll(p=>p.on!=StructureRecord.OnGround&&(p.on==p.id||BuildRules.Find(pieces,p.on)==null))>0){}
             if(pieces.Count>Balance.MaxPieces)pieces.RemoveRange(Balance.MaxPieces,pieces.Count-Balance.MaxPieces);
             while(pieces.RemoveAll(p=>p.on!=StructureRecord.OnGround&&BuildRules.Find(pieces,p.on)==null)>0){}
-            foreach(var piece in pieces)data.nextStructureId=Math.Max(data.nextStructureId,piece.id+1);
+            foreach(var piece in pieces)
+            {
+                data.nextStructureId=Math.Max(data.nextStructureId,piece.id+1);
+                var definition=PieceCatalog.Get((PieceKind)piece.kind);
+                // Only doors open and only crates hold things, whatever the file says.
+                piece.open&=definition.Opens;
+                if(piece.items==null||!definition.Stores)piece.items=new List<ItemRecord>();
+            }
             data.nextStructureId=Math.Max(0,data.nextStructureId);
         }
 

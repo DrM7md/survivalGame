@@ -6,7 +6,7 @@ namespace Wildhaven
     /// The pieces a base is built from. The numbers are written into saves, so never renumber
     /// or reuse one; add new pieces at the end.
     /// </summary>
-    public enum PieceKind { Foundation=0, Wall=1, Doorway=2, Roof=3, Pillar=4, Beam=5, Campfire=6, Bed=7 }
+    public enum PieceKind { Foundation=0, Wall=1, Doorway=2, Roof=3, Pillar=4, Beam=5, Campfire=6, Bed=7, Door=8, Crate=9 }
 
     /// <summary>What holds a piece up.</summary>
     public enum Footing
@@ -78,6 +78,14 @@ namespace Wildhaven
         public bool Encloses;
         /// <summary>The survivor can sleep on it.</summary>
         public bool Sleepable;
+        /// <summary>Opens and closes (a door); shut, it blocks the way.</summary>
+        public bool Opens;
+        /// <summary>Holds items (a crate).</summary>
+        public bool Stores;
+        /// <summary>Sits inside the piece that carries it (a door in its doorway), so sharing its space is no overlap.</summary>
+        public bool Inset;
+        /// <summary>Covers the ground it stands on, so no grass grows through it.</summary>
+        public bool CoversGround;
     }
 
     /// <summary>
@@ -96,6 +104,8 @@ namespace Wildhaven
         public const float DoorWidth=1.04f,DoorHeight=2.1f;
         public const float CampfireRadius=.7f,CampfireHeight=.45f;
         public const float BedWidth=.95f,BedLength=1.8f,BedHeight=.3f;
+        public const float DoorThickness=.07f;
+        public const float CrateWidth=1.1f,CrateDepth=.75f,CrateHeight=.7f;
 
         const PieceKind F=PieceKind.Foundation,W=PieceKind.Wall,D=PieceKind.Doorway,R=PieceKind.Roof,P=PieceKind.Pillar,B=PieceKind.Beam;
 
@@ -106,7 +116,7 @@ namespace Wildhaven
             {
                 Kind=F,Cost=ItemCatalog.List((Item.Wood,4),(Item.Stone,2)),
                 Bounds=new Box(0,-DeckThickness/2,0,HalfCell,DeckThickness/2,HalfCell),
-                Footing=Footing.Ground,Rise=DeckThickness,MaxDrop=1.45f,MaxBury=-.05f,
+                Footing=Footing.Ground,Rise=DeckThickness,MaxDrop=1.45f,MaxBury=-.05f,CoversGround=true,
                 Sockets=Join(
                     Around(Cell,0,false,false,F),
                     Around(HalfCell,0,true,true,W,D),
@@ -115,13 +125,13 @@ namespace Wildhaven
             // The origin of a wall is the middle of its foot; it runs along its own X axis.
             new PieceDefinition
             {
-                Kind=W,Cost=ItemCatalog.List((Item.Wood,3),(Item.Sticks,2),(Item.Fibre,2)),
+                Kind=W,Cost=ItemCatalog.List((Item.Wood,3),(Item.Sticks,2),(Item.Rope,1)),
                 Bounds=WallBox(),Footing=Footing.Surface,MaxDrop=.45f,MaxBury=.25f,Encloses=true,
                 Sockets=Join(WallSockets(),new[]{new Socket(0,WallHeight,0,0,true,W)}),
             },
             new PieceDefinition
             {
-                Kind=D,Cost=ItemCatalog.List((Item.Wood,2),(Item.Sticks,2),(Item.Fibre,2)),
+                Kind=D,Cost=ItemCatalog.List((Item.Wood,2),(Item.Sticks,2),(Item.Rope,1)),
                 Bounds=WallBox(),Footing=Footing.Surface,MaxDrop=.45f,MaxBury=.25f,Encloses=true,
                 Solids=new[]
                 {
@@ -129,12 +139,13 @@ namespace Wildhaven
                     new Box((HalfCell+DoorWidth/2)/2,WallHeight/2,0,(HalfCell-DoorWidth/2)/2,WallHeight/2,WallThickness/2),
                     new Box(0,(WallHeight+DoorHeight)/2,0,DoorWidth/2,(WallHeight-DoorHeight)/2,WallThickness/2),
                 },
-                Sockets=WallSockets(),
+                // The door hangs in the middle of the opening.
+                Sockets=Join(WallSockets(),new[]{new Socket(0,DoorHeight/2,0,0,true,PieceKind.Door)}),
             },
             // A thatch panel; its origin is the middle of its underside, level with the wall tops.
             new PieceDefinition
             {
-                Kind=R,Cost=ItemCatalog.List((Item.Sticks,4),(Item.Leaves,6),(Item.Fibre,2)),
+                Kind=R,Cost=ItemCatalog.List((Item.Sticks,4),(Item.Leaves,6),(Item.Rope,1)),
                 Bounds=new Box(0,RoofThickness/2,0,HalfCell,RoofThickness/2,HalfCell),
                 Footing=Footing.Carried,TurnsWhenSnapped=true,Shelters=true,
                 Sockets=Around(Cell,0,true,false,R),
@@ -152,7 +163,7 @@ namespace Wildhaven
             // A beam's origin is the middle of its top, level with the wall tops; it runs along X.
             new PieceDefinition
             {
-                Kind=B,Cost=ItemCatalog.List((Item.Wood,2),(Item.Fibre,1)),
+                Kind=B,Cost=ItemCatalog.List((Item.Wood,2),(Item.Rope,1)),
                 Bounds=new Box(0,-BeamThickness/2,0,HalfCell,BeamThickness/2,BeamThickness/2),
                 Footing=Footing.Carried,
                 Sockets=new[]{new Socket(0,0,HalfCell,0,true,R),new Socket(0,0,-HalfCell,0,true,R)},
@@ -161,14 +172,28 @@ namespace Wildhaven
             {
                 Kind=PieceKind.Campfire,Cost=ItemCatalog.List((Item.Wood,4),(Item.Stone,2)),
                 Bounds=new Box(0,CampfireHeight/2,0,CampfireRadius,CampfireHeight/2,CampfireRadius),
-                Footing=Footing.Surface,MaxDrop=.45f,MaxBury=.25f,Warms=true,
+                Footing=Footing.Surface,MaxDrop=.45f,MaxBury=.25f,Warms=true,CoversGround=true,
             },
             // A bed lies along its own Z axis.
             new PieceDefinition
             {
-                Kind=PieceKind.Bed,Cost=ItemCatalog.List((Item.Sticks,4),(Item.Leaves,8),(Item.Fibre,2)),
+                Kind=PieceKind.Bed,Cost=ItemCatalog.List((Item.Sticks,4),(Item.Leaves,8),(Item.Rope,1)),
                 Bounds=new Box(0,BedHeight/2,0,BedWidth/2,BedHeight/2,BedLength/2),
-                Footing=Footing.Surface,MaxDrop=.3f,MaxBury=.2f,Sleepable=true,
+                Footing=Footing.Surface,MaxDrop=.3f,MaxBury=.2f,Sleepable=true,CoversGround=true,
+            },
+            // A door leaf fills the opening of a doorway; its origin is the middle of that opening.
+            new PieceDefinition
+            {
+                Kind=PieceKind.Door,Cost=ItemCatalog.List((Item.Wood,2),(Item.Sticks,2),(Item.Rope,1)),
+                Bounds=new Box(0,0,0,DoorWidth/2,DoorHeight/2,DoorThickness/2),
+                Footing=Footing.Carried,Opens=true,Inset=true,
+            },
+            // A lidded box of split planks; it stands on its base, long side along its own X axis.
+            new PieceDefinition
+            {
+                Kind=PieceKind.Crate,Cost=ItemCatalog.List((Item.Wood,6),(Item.Sticks,2),(Item.Rope,1)),
+                Bounds=new Box(0,CrateHeight/2,0,CrateWidth/2,CrateHeight/2,CrateDepth/2),
+                Footing=Footing.Surface,MaxDrop=.3f,MaxBury=.2f,Stores=true,CoversGround=true,
             },
         };
 

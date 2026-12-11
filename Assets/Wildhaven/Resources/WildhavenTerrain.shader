@@ -2,11 +2,14 @@
 // the shader adds what makes it read as real material up close: grain and soft blotches
 // everywhere, and on sand (vertex alpha) wind ripples, a dark glistening band where the waves
 // have just been, and a few glints from the grains; and on steep ground bare layered rock.
+// Away from the camera, where the thick grass carpet has thinned out, grassy ground takes on
+// the colour of that grass seen from afar, so no edge shows where the carpet ends.
 Shader "Wildhaven/Terrain"
 {
     Properties
     {
         _WetColor ("Wet sand tint", Color) = (0.62, 0.55, 0.43, 1)
+        _SwardColor ("Grass seen from afar", Color) = (0.33, 0.50, 0.21, 1)
     }
     SubShader
     {
@@ -19,6 +22,7 @@ Shader "Wildhaven/Terrain"
 
         CBUFFER_START(UnityPerMaterial)
             half4 _WetColor;
+            half4 _SwardColor;
         CBUFFER_END
         ENDHLSL
 
@@ -83,6 +87,14 @@ Shader "Wildhaven/Terrain"
                 // Grass is patchy: lusher in places, drier in others.
                 half patches = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, position.xz * 0.11).g;
                 albedo *= lerp(1.0, lerp(0.84, 1.14, patches), (1 - sand) * (1 - rock));
+
+                // Grass seen from afar: as thick as the ground map says grass grows here, streaked
+                // along the wind and coming in over the stretch where the carpet thins out.
+                half cover = SAMPLE_TEXTURE2D(_WildGroundMap, sampler_WildGroundMap, (position.xz - _WildGroundMapArea.xy) * _WildGroundMapArea.z).g;
+                half afar = smoothstep(_WildCarpetReach.x * 0.35, _WildCarpetReach.y * 0.9, distance(position.xz, _WorldSpaceCameraPos.xz));
+                half streaks = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, position.xz * float2(0.37, 0.19)).g;
+                half sward = saturate(cover * 1.25) * afar * (1 - sand) * (1 - rock);
+                albedo = lerp(albedo, _SwardColor.rgb * lerp(0.8, 1.2, streaks) * lerp(0.9, 1.1, patches), sward * 0.9);
 
                 // Wind ripples in dry sand: wavy parallel ridges, lit as if they had height.
                 float warp = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, position.xz * 0.05).g;

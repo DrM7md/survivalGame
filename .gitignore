@@ -13,3 +13,6 @@
 *.pdb
 !Tests/*.csproj
 !Tools/*.csproj
+
+# Downloaded asset-pack archives
+*.zip

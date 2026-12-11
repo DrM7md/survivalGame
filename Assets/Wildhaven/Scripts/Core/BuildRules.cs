@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Wildhaven
 {
     /// <summary>Why a piece cannot go where the player is pointing.</summary>
-    public enum PlacementIssue { None, OutOfReach, OutOfWorld, InWater, Uneven, Overlap, NeedsSupport, Blocked, LimitReached, CannotAfford }
+    public enum PlacementIssue { None, OutOfReach, OutOfWorld, InWater, Uneven, Overlap, NeedsSupport, Blocked, LimitReached, CannotAfford, FireUnderThatch }
 
     /// <summary>
     /// Where the player is pointing while building. It is a ray and the spot it lands on, which
@@ -22,6 +22,8 @@ namespace Wildhaven
         public int Turns;
         /// <summary>Where the builder stands.</summary>
         public float BuilderX,BuilderZ;
+        /// <summary>The builder asks for free placement: sockets are ignored by every piece that can stand on its own.</summary>
+        public bool Free;
     }
 
     /// <summary>Where a piece would go, and whether it may.</summary>
@@ -63,13 +65,16 @@ namespace Wildhaven
         public static Placement Resolve(PieceKind kind,BuildAim aim,IReadOnlyList<StructureRecord> pieces)
         {
             var definition=PieceCatalog.Get(kind);
-            if(FindSnap(definition,aim,pieces,true,out Placement snap))return WithinReach(snap,aim);
-
             bool standsAlone=definition.Footing!=Footing.Carried;
+            // A carried piece has nowhere to go but a socket, whatever the builder asks for.
+            bool snaps=!aim.Free||!standsAlone;
+            Placement snap=default;
+            if(snaps&&FindSnap(definition,aim,pieces,true,out snap))return WithinReach(snap,aim);
+
             Placement free=standsAlone?Free(definition,aim,pieces):default;
             if(standsAlone&&free.Allowed)return WithinReach(free,aim);
             // Nothing valid: show the nearest socket anyway, so the player sees what is wrong with it.
-            if(FindSnap(definition,aim,pieces,false,out snap))return snap;
+            if(snaps&&FindSnap(definition,aim,pieces,false,out snap))return snap;
             if(standsAlone)return free;
             return new Placement{Kind=kind,X=aim.X,Y=aim.Y,Z=aim.Z,Yaw=FreeYaw(aim),On=StructureRecord.OnGround,Issue=PlacementIssue.NeedsSupport};
         }
@@ -92,20 +97,36 @@ namespace Wildhaven
                 if(ground!=PlacementIssue.None)return ground;
             }
             foreach(var other in pieces)
+            {
+                var otherDefinition=PieceCatalog.Get((PieceKind)other.kind);
+                if(definition.Warms&&otherDefinition.Shelters&&ThatchOverFire(otherDefinition.Bounds,other.x,other.y,other.z,other.yaw,x,y,z))return PlacementIssue.FireUnderThatch;
+                if(definition.Shelters&&otherDefinition.Warms&&ThatchOverFire(definition.Bounds,x,y,z,yaw,other.x,other.y,other.z))return PlacementIssue.FireUnderThatch;
+                if(definition.Inset&&other.id==on)continue;
                 if(Overlaps(definition.Bounds,x,y,z,yaw,other))return PlacementIssue.Overlap;
+            }
             return PlacementIssue.None;
+        }
+
+        /// <summary>
+        /// Whether a ground-standing piece has its footing on this foundation's deck, so that the
+        /// foundation cannot be taken away from under it.
+        /// </summary>
+        public static bool StandsOn(StructureRecord piece,StructureRecord foundation)
+        {
+            if(piece==foundation||piece.on!=StructureRecord.OnGround||foundation.kind!=(int)PieceKind.Foundation)return false;
+            if(PieceCatalog.Get((PieceKind)piece.kind).Footing!=Footing.Surface||Math.Abs(piece.y-foundation.y)>DeckEdgeTolerance)return false;
+            return Within(PieceCatalog.Get(PieceKind.Foundation).Bounds,foundation.x,foundation.z,foundation.yaw,piece.x,piece.z,DeckEdgeTolerance);
         }
 
         /// <summary>The top of the foundation deck covering this spot, or the ground when there is none.</summary>
         public static float SurfaceHeight(float x,float z,IReadOnlyList<StructureRecord> pieces)
         {
             float height=IslandShape.Height(x,z);
+            Box deck=PieceCatalog.Get(PieceKind.Foundation).Bounds;
             foreach(var piece in pieces)
             {
                 if(piece.kind!=(int)PieceKind.Foundation||piece.y<height)continue;
-                ToLocal(piece,x,z,out float localX,out float localZ);
-                float half=PieceCatalog.HalfCell+DeckEdgeTolerance;
-                if(Math.Abs(localX)<=half&&Math.Abs(localZ)<=half)height=piece.y;
+                if(Within(deck,piece.x,piece.z,piece.yaw,x,z,DeckEdgeTolerance))height=piece.y;
             }
             return height;
         }
@@ -113,9 +134,21 @@ namespace Wildhaven
         /// <summary>Whether this spot is under a piece of the given footprint, such as a roof.</summary>
         public static bool Covers(StructureRecord piece,float x,float z)
         {
-            Box bounds=PieceCatalog.Get((PieceKind)piece.kind).Bounds;
-            ToLocal(piece,x,z,out float localX,out float localZ);
-            return Math.Abs(localX-bounds.X)<=bounds.HalfX&&Math.Abs(localZ-bounds.Z)<=bounds.HalfZ;
+            return Within(PieceCatalog.Get((PieceKind)piece.kind).Bounds,piece.x,piece.z,piece.yaw,x,z,0);
+        }
+
+        // Whether a spot lies within the footprint of a box standing at a pose, grown by a margin.
+        static bool Within(Box bounds,float pieceX,float pieceZ,float pieceYaw,float x,float z,float margin)
+        {
+            Rotate(x-pieceX,z-pieceZ,-pieceYaw,out float localX,out float localZ);
+            return Math.Abs(localX-bounds.X)<=bounds.HalfX+margin&&Math.Abs(localZ-bounds.Z)<=bounds.HalfZ+margin;
+        }
+
+        // Thatch burns: a roof may not hang over any part of a fire's ring that is close below it.
+        static bool ThatchOverFire(Box roof,float roofX,float roofY,float roofZ,float roofYaw,float fireX,float fireY,float fireZ)
+        {
+            float above=roofY-fireY;
+            return above>0&&above<Balance.FireClearance&&Within(roof,roofX,roofZ,roofYaw,fireX,fireZ,PieceCatalog.CampfireRadius);
         }
 
         public static StructureRecord Find(IReadOnlyList<StructureRecord> pieces,int id)
@@ -312,11 +345,6 @@ namespace Wildhaven
             Rotate(localX,localZ,piece.yaw,out float turnedX,out float turnedZ);
             x=piece.x+turnedX;
             z=piece.z+turnedZ;
-        }
-
-        static void ToLocal(StructureRecord piece,float x,float z,out float localX,out float localZ)
-        {
-            Rotate(x-piece.x,z-piece.z,-piece.yaw,out localX,out localZ);
         }
 
         static float Wrap(float yaw)

@@ -94,7 +94,7 @@ namespace Wildhaven
         // Boulders are the colour of the ground on a cliff, and the shader mixes the mountain's
         // layered rock into them by this share, much as it does for the cliff itself.
         const string BoulderUnder="#5C584F";
-        const float BoulderRockShare=.6f;
+        const float BoulderRockShare=.85f;
         static readonly string[] StoneTops={Rock,RockWarm,RockPale},BoulderTops={IslandTerrain.CliffColor};
         static readonly int RockProperty=Shader.PropertyToID("_Rock");
 

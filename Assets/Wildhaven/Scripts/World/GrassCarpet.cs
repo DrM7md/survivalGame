@@ -17,7 +17,7 @@ namespace Wildhaven
         const float Tufts=22,MobileTufts=5;
         const int Reach=4,MobileReach=2;
         // The share of the reach within which the carpet is still at full thickness.
-        const float FullShare=.55f;
+        const float FullShare=.4f;
         // Grass outside the meadow's drifts is thinner, not absent, so the ground never looks bald up close.
         const float BetweenDrifts=.7f;
         // The tile's bounds must hold any ground it may be stood on.
@@ -27,7 +27,7 @@ namespace Wildhaven
         const int MapSize=(int)(IslandShape.HalfSize*2/CellSize)+1;
 
         static readonly int GroundMapProperty=Shader.PropertyToID("_WildGroundMap"),GroundMapAreaProperty=Shader.PropertyToID("_WildGroundMapArea");
-        static readonly int CarpetProperty=Shader.PropertyToID("_Carpet"),CarpetFadeProperty=Shader.PropertyToID("_CarpetFade");
+        static readonly int CarpetProperty=Shader.PropertyToID("_Carpet"),CarpetFadeProperty=Shader.PropertyToID("_CarpetFade"),CarpetReachProperty=Shader.PropertyToID("_WildCarpetReach");
 
         Mesh tile;
         Texture2D groundMap;
@@ -42,13 +42,16 @@ namespace Wildhaven
             reach=mobile?MobileReach:Reach;
             groundMap=BuildGroundMap(isClear);
             Shader.SetGlobalTexture(GroundMapProperty,groundMap);
-            // xy = the world position of the map's corner, z = 1 / its width in metres.
             float corner=-IslandShape.HalfSize-CellSize/2;
-            Shader.SetGlobalVector(GroundMapAreaProperty,new Vector4(corner,corner,1/(CellSize*MapSize),0));
+            // xy = the world position of the map's corner, z = 1 / its width in metres, w = metres per texel.
+            Shader.SetGlobalVector(GroundMapAreaProperty,new Vector4(corner,corner,1/(CellSize*MapSize),CellSize));
 
+            // The ground shader reads the same distances, to paint far grass where the carpet thins.
+            var fade=new Vector4(reach*TileSize*FullShare,reach*TileSize,0,0);
+            Shader.SetGlobalVector(CarpetReachProperty,fade);
             var material=shapes.Variant("Grass carpet");
             material.SetFloat(CarpetProperty,1);
-            material.SetVector(CarpetFadeProperty,new Vector4(reach*TileSize*FullShare,reach*TileSize,0,0));
+            material.SetVector(CarpetFadeProperty,fade);
 
             tile=BuildTile(mobile?MobileTufts:Tufts);
             int side=reach*2+1;

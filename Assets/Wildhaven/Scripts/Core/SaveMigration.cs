@@ -30,6 +30,20 @@ namespace Wildhaven
     /// <summary>Brings saves written by older versions of the game up to the current format.</summary>
     public static class SaveMigration
     {
+        /// <summary>The format of free building before doors, crates, crafting and the quest steps.</summary>
+        public const int Version2=2;
+
+        /// <summary>
+        /// The second format reads as the current one: everything added since has a sensible
+        /// default (doors shut, crates empty, quest steps worked out from what the save holds).
+        /// Its counter of wood ever gathered is no longer used and is dropped.
+        /// </summary>
+        public static SaveData FromV2(SaveData old)
+        {
+            old.version=SaveData.CurrentVersion;
+            return old;
+        }
+
         // What the six pieces of the old fixed shelter cost in wood, in building order.
         static readonly int[] OldShelterWood={3,2,2,2,2,3};
 
@@ -42,7 +56,7 @@ namespace Wildhaven
         {
             var data=new SaveData
             {
-                totalWood=old.totalWood,health=old.health,hunger=old.hunger,stamina=old.stamina,minutes=old.minutes,
+                health=old.health,hunger=old.hunger,stamina=old.stamina,minutes=old.minutes,
                 x=old.x,z=old.z,yaw=old.yaw,won=old.won,
                 resources=old.resources??new List<ResourceRecord>(),
             };

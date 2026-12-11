@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Wildhaven.Localization;
 
 namespace Wildhaven
@@ -19,6 +18,8 @@ namespace Wildhaven
                 case PieceKind.Beam: return TextId.PieceBeam;
                 case PieceKind.Campfire: return TextId.PieceCampfire;
                 case PieceKind.Bed: return TextId.PieceBed;
+                case PieceKind.Door: return TextId.PieceDoor;
+                case PieceKind.Crate: return TextId.PieceCrate;
                 default: throw new ArgumentOutOfRangeException(nameof(kind),kind,null);
             }
         }
@@ -36,20 +37,11 @@ namespace Wildhaven
                 case PlacementIssue.NeedsSupport: return Loc.Get(TextId.IssueSupport);
                 case PlacementIssue.Blocked: return Loc.Get(TextId.IssueBlocked);
                 case PlacementIssue.LimitReached: return Loc.Get(TextId.IssueLimit);
-                case PlacementIssue.CannotAfford: return Loc.Format(TextId.IssueCost,ResourceTexts.List(Missing(kind,bag)));
+                case PlacementIssue.FireUnderThatch: return Loc.Get(TextId.IssueFire);
+                case PlacementIssue.CannotAfford: return Loc.Format(TextId.IssueCost,ResourceTexts.List(ResourceTexts.Missing(PieceCatalog.Get(kind).Cost,bag)));
                 default: throw new ArgumentOutOfRangeException(nameof(issue),issue,null);
             }
         }
 
-        static List<ItemAmount> Missing(PieceKind kind,Inventory bag)
-        {
-            var missing=new List<ItemAmount>();
-            foreach(var entry in PieceCatalog.Get(kind).Cost)
-            {
-                int lacking=entry.Amount-bag.Count(entry.Item);
-                if(lacking>0)missing.Add(new ItemAmount(entry.Item,lacking));
-            }
-            return missing;
-        }
     }
 }

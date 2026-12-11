@@ -76,9 +76,6 @@ namespace Wildhaven.Localization
             Add(TextId.QuestTitle,
                 "مكان تنتمي إليه",
                 "A place to belong");
-            Add(TextId.CollectWood,
-                "اجمع {0} قطعة خشب",
-                "Collect {0} wood");
             Add(TextId.LightFire,
                 "أشعل نار المخيم",
                 "Light the campfire");
@@ -130,21 +127,6 @@ namespace Wildhaven.Localization
             Add(TextId.Rest,
                 "طاقتك منخفضة. توقف قليلًا لاستعادتها.",
                 "Your stamina is low. Stop for a moment to recover.");
-            Add(TextId.MenuBody,
-                "اجمع الخشب والحجر والألياف والسعف، وابنِ مأواك قطعةً قطعة حيث تشاء، وأشعل النار. هدفك الأول أن تنجو حتى صباح اليوم الثاني.",
-                "Gather wood, stone, fibre and fronds, build your shelter piece by piece wherever you like, and light a fire. Your first goal is to survive until the morning of day two.");
-            Add(TextId.HelpBody,
-                "الكمبيوتر: WASD للحركة، Shift للركض، Space للقفز، الماوس للنظر والعجلة للتقريب.\nالزر الأيسر أو E للجمع والتفاعل، F للأكل، Esc للإيقاف المؤقت.\nB يفتح البناء: الأرقام 1-8 أو Q و Tab لاختيار القطعة، الزر الأيسر للتثبيت، R للتدوير، X للفك.",
-                "Keyboard: WASD to move, Shift to run, Space to jump, mouse to look, scroll to zoom.\nLeft click or E gathers and interacts, F eats, Esc pauses.\nB opens building: keys 1-8 or Q and Tab pick a piece, left click places it, R rotates, X dismantles.");
-            Add(TextId.HelpTouch,
-                "الجوال: اسحب أسفل اليسار للحركة، وادفع العصا إلى آخرها للركض، واسحب وسط الشاشة لتدوير الكاميرا.\nزر «بناء» يفتح قائمة القطع: اختر قطعة ووجّه وسط الشاشة إلى مكانها ثم اضغط «تفاعل» لتثبيتها.",
-                "Touch: drag the lower left to move, push the stick all the way to run, drag the middle of the screen to turn the camera.\nThe Build button opens the piece list: pick a piece, point the centre of the screen where it goes, then press Interact to place it.");
-            Add(TextId.BuildShelter,
-                "ابنِ مأوى: جداران وسقف",
-                "Build a shelter: two walls and a roof");
-            Add(TextId.DesktopHelp,
-                "WASD حركة · Space قفز · الماوس نظر · الزر الأيسر أو E تفاعل · F أكل · B بناء · Esc إيقاف",
-                "WASD move · Space jump · Mouse look · Left click or E interact · F eat · B build · Esc pause");
             Add(TextId.Interact,
                 "تفاعل / تثبيت",
                 "Interact / Place");
@@ -163,30 +145,9 @@ namespace Wildhaven.Localization
             Add(TextId.Cold,
                 "الليل بارد. اقترب من نار أو قف تحت سقف.",
                 "The night is cold. Get close to a fire or stand under a roof.");
-            Add(TextId.BagFull,
-                "لا يتسع حملك للمزيد من هذا. ابنِ به شيئًا أولًا.",
-                "You cannot carry any more of this. Build something with it first.");
             Add(TextId.NoFood,
                 "لا طعام معك. ابحث عن شجيرة توت أو نخلة.",
                 "You have no food. Look for a berry bush or a palm.");
-            Add(TextId.HintPine,
-                "E · اقطع الصنوبر: خشب وعصي",
-                "E · Chop the pine: wood and sticks");
-            Add(TextId.HintLeafyTree,
-                "E · اقطع الشجرة: عصي وألياف وخشب",
-                "E · Chop the tree: sticks, fibre and wood");
-            Add(TextId.HintPalm,
-                "E · اقطع النخلة: سعف وخشب",
-                "E · Chop the palm: fronds and wood");
-            Add(TextId.HintRock,
-                "E · اكسر الصخر: حجر",
-                "E · Break the rock: stone");
-            Add(TextId.HintBush,
-                "E · اقطف الشجيرة: توت وألياف",
-                "E · Pick the bush: berries and fibre");
-            Add(TextId.HintSleep,
-                "E · نَم حتى الصباح",
-                "E · Sleep until morning");
             Add(TextId.Slept,
                 "نمت حتى الصباح. استعدت طاقتك.",
                 "You slept until morning. Your stamina is back.");
@@ -220,39 +181,18 @@ namespace Wildhaven.Localization
             Add(TextId.PieceBed,
                 "فراش",
                 "Bed");
-            Add(TextId.BuildOpen,
-                "B · بناء",
-                "B · Build");
             Add(TextId.BuildTouch,
                 "بناء",
                 "Build");
             Add(TextId.BuildTitle,
                 "البناء · اختر قطعة ثم ثبّتها حيث تشير",
                 "Building · pick a piece, then place it where you point");
-            Add(TextId.BuildRotate,
-                "R · تدوير",
-                "R · Rotate");
-            Add(TextId.BuildDismantle,
-                "X · فكّ",
-                "X · Dismantle");
-            Add(TextId.BuildExit,
-                "B · خروج",
-                "B · Exit");
-            Add(TextId.BuildPlace,
-                "الزر الأيسر أو E · ثبّت {0}",
-                "Left click or E · place {0}");
-            Add(TextId.BuildTakeDown,
-                "X · فكّ {0}",
-                "X · dismantle {0}");
             Add(TextId.Built,
                 "ثبّتَّ: {0}",
                 "Built: {0}");
             Add(TextId.Dismantled,
                 "فككت {0} · استرجعت {1}",
                 "Dismantled {0} · got back {1}");
-            Add(TextId.DismantleCarrying,
-                "هذه القطعة تحمل قطعًا أخرى. فكّ ما فوقها أولًا.",
-                "This piece carries others. Take down what rests on it first.");
             Add(TextId.IssueReach,
                 "بعيد جدًا. اقترب من المكان.",
                 "Too far. Move closer.");
@@ -265,9 +205,6 @@ namespace Wildhaven.Localization
             Add(TextId.IssueOverlap,
                 "المكان مشغول بقطعة أخرى.",
                 "Another piece is in the way.");
-            Add(TextId.IssueSupport,
-                "هذه القطعة تحتاج ما يحملها: جدار أو عمود أو عارضة.",
-                "This piece needs something to rest on: a wall, a pillar or a beam.");
             Add(TextId.IssueBlocked,
                 "شيء يعترض المكان: شجرة أو صخرة أو أنت.",
                 "Something is in the way: a tree, a rock, or you.");
@@ -277,6 +214,225 @@ namespace Wildhaven.Localization
             Add(TextId.IssueCost,
                 "ينقصك: {0}",
                 "You still need: {0}");
+            Add(TextId.MenuBody,
+                "اجمع الخشب والحجر والألياف والسعف، وافتل الحبال واصنع أدواتك الحجرية، وابنِ مأواك قطعةً قطعة حيث تشاء، وأشعل النار. هدفك الأول أن تنجو حتى صباح اليوم الثاني.",
+                "Gather wood, stone, fibre and fronds, twist rope and make your stone tools, build your shelter piece by piece wherever you like, and light a fire. Your first goal is to survive until the morning of day two.");
+            Add(TextId.HelpTouch,
+                "الجوال: اسحب أسفل اليسار للحركة، وادفع العصا إلى آخرها للركض، واسحب وسط الشاشة لتدوير الكاميرا.\nزر «تفاعل» يضرب ويجمع ويفتح الأبواب والصناديق. زر «حقيبة» يفتح الحقيبة والصناعة.\nزر «بناء» يفتح قائمة القطع: اختر قطعة ووجّه وسط الشاشة إلى مكانها ثم اضغط «تفاعل» لتثبيتها، وزر «وضع حر» يوقف الالتصاق.",
+                "Touch: drag the lower left to move, push the stick all the way to run, drag the middle of the screen to turn the camera.\nInteract strikes, gathers and opens doors and crates. Bag opens the bag and crafting.\nBuild opens the piece list: pick a piece, point the centre of the screen where it goes, then press Interact to place it; Free placement turns snapping off.");
+            Add(TextId.QuestGather,
+                "اجمع في حقيبتك: {0}",
+                "Gather in your bag: {0}");
+            Add(TextId.QuestRope,
+                "افتل حبلًا من الألياف",
+                "Twist a rope from fibre");
+            Add(TextId.QuestTool,
+                "اصنع فأسًا أو معولًا حجريًا",
+                "Make a stone axe or pick");
+            Add(TextId.Rope,
+                "حبل",
+                "Rope");
+            Add(TextId.StoneAxe,
+                "فأس حجري",
+                "Stone axe");
+            Add(TextId.StonePick,
+                "معول حجري",
+                "Stone pick");
+            Add(TextId.PieceDoor,
+                "باب",
+                "Door");
+            Add(TextId.PieceCrate,
+                "صندوق تخزين",
+                "Storage crate");
+            Add(TextId.IssueFire,
+                "القش يشتعل: لا نار تحت سقف القش ولا سقف قش فوق النار.",
+                "Thatch burns: no fire under a thatch roof and no thatch roof over a fire.");
+            Add(TextId.IssueSupport,
+                "هذه القطعة تحتاج ما يحملها: جدار أو عمود أو عارضة، والباب يحتاج مدخلًا.",
+                "This piece needs something to rest on: a wall, a pillar or a beam; a door needs a doorway.");
+            Add(TextId.DismantleNotEmpty,
+                "الصندوق ليس فارغًا. أفرغه أولًا.",
+                "The crate is not empty. Empty it first.");
+            Add(TextId.DismantleCarrying,
+                "هذه القطعة تحمل قطعًا أخرى. فكّ ما عليها أولًا.",
+                "This piece carries others. Take down what rests on it first.");
+            Add(TextId.HintDoorOpen,
+                "{0} · افتح الباب",
+                "{0} · Open the door");
+            Add(TextId.HintDoorClose,
+                "{0} · أغلق الباب",
+                "{0} · Close the door");
+            Add(TextId.DoorBlocked,
+                "أنت تقف في طريق الباب.",
+                "You are standing in the door's way.");
+            Add(TextId.HintCrate,
+                "{0} · افتح الصندوق",
+                "{0} · Open the crate");
+            Add(TextId.HintPine,
+                "{0} · اقطع الصنوبر: خشب وعصي",
+                "{0} · Chop the pine: wood and sticks");
+            Add(TextId.HintLeafyTree,
+                "{0} · اقطع الشجرة: عصي وألياف وخشب",
+                "{0} · Chop the tree: sticks, fibre and wood");
+            Add(TextId.HintPalm,
+                "{0} · اقطع النخلة: سعف وخشب",
+                "{0} · Chop the palm: fronds and wood");
+            Add(TextId.HintRock,
+                "{0} · اكسر الصخر: حجر",
+                "{0} · Break the rock: stone");
+            Add(TextId.HintBush,
+                "{0} · اقطف الشجيرة: توت وألياف",
+                "{0} · Pick the bush: berries and fibre");
+            Add(TextId.HintSleep,
+                "{0} · نَم حتى الصباح",
+                "{0} · Sleep until morning");
+            Add(TextId.BuildOpen,
+                "{0} · بناء",
+                "{0} · Build");
+            Add(TextId.BuildRotate,
+                "{0} · تدوير",
+                "{0} · Rotate");
+            Add(TextId.BuildDismantle,
+                "{0} · فكّ",
+                "{0} · Dismantle");
+            Add(TextId.BuildExit,
+                "{0} · خروج",
+                "{0} · Exit");
+            Add(TextId.BuildFreeOn,
+                "{0} · وضع حر ✓",
+                "{0} · Free placement ✓");
+            Add(TextId.BuildFreeOff,
+                "{0} · وضع حر",
+                "{0} · Free placement");
+            Add(TextId.BuildPlace,
+                "{0} · ثبّت {1}",
+                "{0} · place {1}");
+            Add(TextId.BuildTakeDown,
+                "{0} · فكّ {1}",
+                "{0} · dismantle {1}");
+            Add(TextId.BagOpen,
+                "{0} · حقيبة وصناعة",
+                "{0} · Bag and crafting");
+            Add(TextId.BagTouch,
+                "حقيبة",
+                "Bag");
+            Add(TextId.PanelBag,
+                "الحقيبة",
+                "Bag");
+            Add(TextId.PanelCraft,
+                "الصناعة",
+                "Crafting");
+            Add(TextId.PanelCrate,
+                "الصندوق",
+                "Crate");
+            Add(TextId.PanelClose,
+                "{0} · إغلاق",
+                "{0} · Close");
+            Add(TextId.Crafted,
+                "صنعت: {0}",
+                "Made: {0}");
+            Add(TextId.CraftNoRoom,
+                "لا يتسع حملك للمزيد من هذا.",
+                "You cannot carry any more of this.");
+            Add(TextId.TransferNoRoom,
+                "لا مكان للمزيد من هذا هناك.",
+                "There is no room for more of this there.");
+            Add(TextId.BagFull,
+                "لا يتسع حملك للمزيد من هذا. ابنِ به شيئًا أو ضعه في صندوق.",
+                "You cannot carry any more of this. Build something with it or put it in a crate.");
+            Add(TextId.ActMove,
+                "حركة",
+                "move");
+            Add(TextId.ActLook,
+                "نظر",
+                "look");
+            Add(TextId.ActJump,
+                "قفز",
+                "jump");
+            Add(TextId.ActSprint,
+                "ركض",
+                "run");
+            Add(TextId.ActPrimary,
+                "ضرب وجمع",
+                "strike and gather");
+            Add(TextId.ActInteract,
+                "تفاعل: باب، صندوق، فراش",
+                "use: door, crate, bed");
+            Add(TextId.ActEat,
+                "أكل",
+                "eat");
+            Add(TextId.ActBuild,
+                "بناء",
+                "build");
+            Add(TextId.ActBag,
+                "حقيبة وصناعة",
+                "bag and crafting");
+            Add(TextId.ActPause,
+                "إيقاف",
+                "pause");
+            Add(TextId.ActPlace,
+                "تثبيت",
+                "place");
+            Add(TextId.ActCancel,
+                "خروج من البناء",
+                "leave building");
+            Add(TextId.ActPick,
+                "اختيار القطعة",
+                "pick a piece");
+            Add(TextId.ActCycle,
+                "القطعة التالية والسابقة",
+                "next and previous piece");
+            Add(TextId.ActRotate,
+                "تدوير",
+                "rotate");
+            Add(TextId.ActDismantle,
+                "فكّ",
+                "dismantle");
+            Add(TextId.ActFree,
+                "وضع حر ما دام مضغوطًا",
+                "free placement while held");
+            Add(TextId.ActExitBuild,
+                "خروج",
+                "exit");
+            Add(TextId.ActRows,
+                "اختيار",
+                "choose");
+            Add(TextId.ActSides,
+                "تبديل الجهة",
+                "switch side");
+            Add(TextId.ActUse,
+                "صنع أو نقل",
+                "make or move");
+            Add(TextId.ActSingle,
+                "واحدة فقط ما دام مضغوطًا",
+                "just one while held");
+            Add(TextId.ActClose,
+                "إغلاق",
+                "close");
+            Add(TextId.KeyMouse,
+                "الماوس",
+                "Mouse");
+            Add(TextId.KeyMouseLeft,
+                "الزر الأيسر",
+                "Left click");
+            Add(TextId.KeyMouseRight,
+                "الزر الأيمن",
+                "Right click");
+            Add(TextId.KeyWheel,
+                "العجلة",
+                "Wheel");
+            Add(TextId.HelpPlay,
+                "اللعب",
+                "Play");
+            Add(TextId.HelpBuild,
+                "البناء",
+                "Building");
+            Add(TextId.HelpPanel,
+                "الحقيبة والصناديق",
+                "Bag and crates");
+            Add(TextId.BuildShelter,
+                "ابنِ مأوى: جداران وسقف",
+                "Build a shelter: two walls and a roof");
             for(int i=0;i<Count;i++)
                 if(Arabic[i]==null||English[i]==null)throw new InvalidOperationException("Missing translation for TextId."+(TextId)i);
         }

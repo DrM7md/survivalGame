@@ -1,8 +1,10 @@
 // The opaque shader for everything but the ground: material colour x vertex colour, broken up
 // by a little grain, with sun and shadows, sky and ground ambient, campfire light, fog and wind.
 // Vertex alpha 0 marks foliage, which is dappled and glows when the sun is behind it.
-// Two kinds of material switch on extra behaviour: boulders mix the mountain's rock into their
-// colour, and the grass carpet stands its tufts on the ground map (see GrassCarpet).
+// Three kinds of material switch on extra behaviour: boulders take the mountain's rock for their
+// colour and are lit as part of its slope, the grass carpet stands its tufts on the ground map
+// (see GrassCarpet), and all grass is tucked away where something built covers the ground
+// (see GroundClearing).
 // Written for URP.
 Shader "Wildhaven/Lit"
 {
@@ -12,6 +14,7 @@ Shader "Wildhaven/Lit"
         _Rock ("How much of the mountain's rock shows in its colour", Range(0, 1)) = 0
         [Toggle] _Carpet ("Grass carpet: stands on the ground map", Float) = 0
         _CarpetFade ("Grass carpet: distance where it starts to thin, and where it ends", Vector) = (18, 32, 0, 0)
+        [Toggle] _Clearable ("Grass: tucked away under built pieces", Float) = 0
     }
     SubShader
     {
@@ -27,6 +30,7 @@ Shader "Wildhaven/Lit"
             float4 _CarpetFade;
             half _Rock;
             half _Carpet;
+            half _Clearable;
         CBUFFER_END
 
         struct Attributes
@@ -53,10 +57,17 @@ Shader "Wildhaven/Lit"
                 // The wind phase of a carpet tuft, 0 to a full turn, is also its rank: where there is
                 // less grass the highest ranks go first, so the carpet thins instead of ending in a line.
                 float rank = sway.y / 6.2831853;
-                float grown = saturate((ground.g * near - rank) * 5.0);
+                float grown = saturate((ground.g * near * (1.0 - WildCleared(positionWS.xz)) - rank) * 5.0);
                 // What has not grown is tucked under the ground, out of sight.
                 positionWS.y = ground.r + input.positionOS.y * grown - (1.0 - grown) * 0.25;
                 sway.x *= grown;
+            }
+            else if (_Clearable > 0.5)
+            {
+                // Grass baked into the ground's own height: where something is built on it, it sinks out of sight.
+                float cleared = WildCleared(positionWS.xz);
+                positionWS.y -= cleared * 1.3;
+                sway.x *= 1.0 - cleared;
             }
             return WildWind(positionWS, sway);
         }
@@ -107,9 +118,6 @@ Shader "Wildhaven/Lit"
                 // A zero-length normal must not turn into a broken pixel.
                 half3 normal = normalize(input.normalWS + half3(0, 1e-4, 0));
 
-                Light sun;
-                half3 light = WildLight(normal, input.positionWS, sun);
-
                 // Grain is looked up where the surface is on the object, so it stays put when the
                 // object sways. One slanted flat lookup is enough for noise.
                 half leaf = input.albedo.a;
@@ -117,12 +125,21 @@ Shader "Wildhaven/Lit"
                 half3 grain = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, grainUV * 0.8).rgb;
                 half fine = SAMPLE_TEXTURE2D(_WildNoise, sampler_WildNoise, grainUV * 2.9).b;
                 half3 albedo = input.albedo.rgb * lerp(1, lerp(0.66, 1.24, grain.g), lerp(0.3, 1, leaf)) * lerp(0.93, 1.07, fine);
+                half rock = step(0.001, _Rock);
                 if (_Rock > 0.0)
                 {
-                    // Blended in as the ground blends it in on a slope, so a boulder matches the rock around it.
+                    // Blended in as the ground blends it in on a slope, so a boulder matches the rock around it,
+                    // and leaning towards the way the slope under it faces, so that it catches the light as
+                    // the mountainside does instead of standing out as a dark lump.
                     half2 relief;
                     albedo = lerp(albedo, WildRock(input.positionWS, relief), _Rock);
+                    normal = normalize(lerp(normal, WildGroundNormal(input.positionWS.xz), 0.6) + half3(relief.x, 0, relief.y) * 0.7);
                 }
+
+                Light sun;
+                half3 light = WildLight(normal, input.positionWS, sun);
+                // A boulder's own shadow on its far side is softened for the same reason.
+                light += sun.color * (saturate(dot(normal, sun.direction) * 0.85 + 0.15) * (1.0 - sun.shadowAttenuation) * 0.45 * rock);
 
                 half3 lit = albedo * light;
                 // Leaves let some sunlight through, tinted by the leaf.
