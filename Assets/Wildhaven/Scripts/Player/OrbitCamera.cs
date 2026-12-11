@@ -12,10 +12,16 @@ namespace Wildhaven
         // Far enough to see the sea meet the sky; fog hides everything long before this.
         const float FarClip=2800;
         const float ProbeRadius=.28f,VerticalFollowRate=12,ZoomOutRate=6,ShakeDecayRate=14;
+        // Sprinting widens the view a little and bobs it gently in step with the feet.
+        const float FieldOfView=58,SprintWidening=7,WideningRate=4,BobHeight=.035f,BobSway=.02f;
+        // A blow tips the view down by a degree or two, which springs back.
+        const float KickReturnRate=16;
 
         Transform target;
+        Camera view;
         Vector3 pivot;
         float pitch=StartPitch,wantedDistance=StartDistance,distance=StartDistance,shake;
+        float sprint,stride,kick;
 
         public float Yaw {get;private set;}
 
@@ -23,8 +29,8 @@ namespace Wildhaven
         {
             target=follow;
             Yaw=follow.eulerAngles.y;
-            var view=GetComponent<Camera>();
-            view.fieldOfView=58;
+            view=GetComponent<Camera>();
+            view.fieldOfView=FieldOfView;
             view.nearClipPlane=.12f;
             view.farClipPlane=FarClip;
             view.clearFlags=CameraClearFlags.Skybox;
@@ -45,6 +51,16 @@ namespace Wildhaven
 
         /// <summary>Jolts the view; strength is the starting offset in metres and fades quickly.</summary>
         public void Shake(float strength){shake=Mathf.Max(shake,strength);}
+
+        /// <summary>Tips the view down by this many degrees; it springs back at once.</summary>
+        public void Kick(float degrees){kick=Mathf.Max(kick,degrees);}
+
+        /// <summary>How much of a sprint the survivor is in (0..1) and where his stride is (0..1).</summary>
+        public void Stride(float sprinting,float phase)
+        {
+            sprint=sprinting;
+            stride=phase;
+        }
 
         Vector3 Anchor=>target.position+Vector3.up*PivotHeight;
 
@@ -72,7 +88,12 @@ namespace Wildhaven
             // Pull in instantly when blocked, ease back out when the way is clear.
             distance=reach<distance?reach:Mathf.Lerp(distance,reach,Ease(ZoomOutRate,deltaTime));
             shake=Mathf.Lerp(shake,0,Ease(ShakeDecayRate,deltaTime));
-            transform.SetPositionAndRotation(origin+back*distance+Random.insideUnitSphere*shake,rotation);
+            kick=Mathf.Lerp(kick,0,Ease(KickReturnRate,deltaTime));
+            view.fieldOfView=Mathf.Lerp(view.fieldOfView,FieldOfView+SprintWidening*sprint,Ease(WideningRate,deltaTime));
+            // Two steps to a stride: the view dips at each footfall and sways once from side to side.
+            float angle=stride*2*Mathf.PI;
+            Vector3 bob=(Vector3.up*(Mathf.Cos(angle*2)*BobHeight)+rotation*Vector3.right*(Mathf.Sin(angle)*BobSway))*sprint;
+            transform.SetPositionAndRotation(origin+back*distance+bob+Random.insideUnitSphere*shake,rotation*Quaternion.Euler(kick,0,0));
         }
 
         // Frame-rate independent smoothing factor.

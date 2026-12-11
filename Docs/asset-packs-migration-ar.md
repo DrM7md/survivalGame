@@ -62,3 +62,24 @@
 - الجمع، والتصويب، والحفظ.
 
 ملاحظة: أماكن الموارد محفوظة بأرقامها. إن تغيّر عدد النسخ لكل نوع عن خمس تتغير اختيارات النسخ لكن لا تتغير الأماكن إلا إذا تغيّر تسلسل الأرقام العشوائية، فيُفضّل إبقاء العدد خمسًا.
+
+## ما استُورد فعلًا: شخصية الناجي
+
+الشخصية هي أول (وحتى الآن الوحيدة) أصول جاهزة في المشروع. النباتات والصخور ما زالت مبنية بالكود.
+
+- **المصدر:** Quaternius — حزمة Universal Base Characters [Standard] (الملف `Docs/Universal Base Characters[Standard].zip` كما هو، ومستبعد من git) وحزمة Universal Animation Library [Standard].
+- **الترخيص:** CC0 1.0 (ملكية عامة)، ونصّه منسوخ مع الملفات في `License.txt` داخل كل مجلد.
+- **ما نُسخ فقط** (إلى `Assets/ThirdParty/Quaternius/`)، بلا أي ملف أنثوي:
+
+| الملف | الحجم |
+|---|---|
+| `UniversalBaseCharacters/Superhero_Male_FullBody.fbx` (الجسم والعينان والحاجبان) | 807 KB |
+| `UniversalBaseCharacters/Hair_SimpleParted.fbx` (شعر مفروق) | 177 KB |
+| `UniversalBaseCharacters/Hair_Beard.fbx` (لحية) | 166 KB |
+| `Textures/T_Superhero_Male_Ligh.png` و`_Normal.png` (نسخة Unity) و`_Roughness.png` | 1.3 + 4.1 + 1.8 MB |
+| `Textures/T_Hair_1_BaseColor.png` و`T_Hair_1_Normal.png` و`T_Eye_Brown.png` | 1.5 + 3.6 + 0.04 MB |
+| `UniversalAnimationLibrary/UAL1_Standard.fbx` (الحركات في مكانها، تُستعمل منها 13 حركة) | 22.7 MB (يصبح نحو 300 KB في البناء) |
+
+- **عدد المثلثات:** الجسم 12,566، العينان 768، الحاجبان 984، الشعر 1,301، اللحية 1,034: المجموع نحو 16.7 ألف مثلث.
+- **الاستيراد بالكود:** `Assets/Wildhaven/Editor/CharacterImport.cs` (Humanoid، بلا خامات مستوردة، مقاطع الحركة بأسمائها، وضغط الصور 2048 وعلى Android 1024 ASTC)، و`SurvivorKitBuilder.cs` يجمعها في `Resources/SurvivorKit.asset`.
+- **الجوال:** عظمتان لكل رأس بدل أربع، وبلا خرائط Normal، وظل واحد من الجسم فقط.

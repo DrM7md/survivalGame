@@ -2,15 +2,36 @@ using UnityEngine;
 
 namespace Wildhaven
 {
+    /// <summary>How the bits of one kind of burst fly: their size, speed, weight and life.</summary>
+    public readonly struct BurstStyle
+    {
+        public readonly int PoolSize;
+        public readonly float Gravity,LifeSeconds,Size,SpinDegreesPerSecond,MinSpeed,MaxSpeed,UpwardBias;
+
+        public BurstStyle(int poolSize,float gravity,float lifeSeconds,float size,float spinDegreesPerSecond,float minSpeed,float maxSpeed,float upwardBias)
+        {
+            PoolSize=poolSize;
+            Gravity=gravity;
+            LifeSeconds=lifeSeconds;
+            Size=size;
+            SpinDegreesPerSecond=spinDegreesPerSecond;
+            MinSpeed=minSpeed;
+            MaxSpeed=maxSpeed;
+            UpwardBias=upwardBias;
+        }
+
+        /// <summary>Wood chips and stone splinters knocked off whatever is struck.</summary>
+        public static readonly BurstStyle Chips=new BurstStyle(36,14,.7f,.13f,540,1.6f,3.6f,2.2f);
+        /// <summary>Sand kicked up by a footstep: small, slow and soon settled.</summary>
+        public static readonly BurstStyle Dust=new BurstStyle(40,6,.45f,.05f,200,.35f,.9f,.6f);
+    }
+
     /// <summary>
-    /// A small pool of chips that fly off whatever gets struck. Reuses the same objects for every
-    /// burst, so hitting things never allocates.
+    /// A small pool of bits that fly off whatever gets struck, or that a foot kicks up. Reuses the
+    /// same objects for every burst, so it never allocates.
     /// </summary>
     public sealed class ChipBurst : MonoBehaviour
     {
-        const int PoolSize=36;
-        const float Gravity=14,LifeSeconds=.7f,Size=.13f,SpinDegreesPerSecond=540;
-        const float MinSpeed=1.6f,MaxSpeed=3.6f,UpwardBias=2.2f;
 
         struct Chip
         {
@@ -20,19 +41,22 @@ namespace Wildhaven
             public float Age;
         }
 
-        readonly Chip[] chips=new Chip[PoolSize];
+        Chip[] chips;
+        BurstStyle style;
         ShapeFactory shapes;
         int next,alive;
 
-        public void Initialize(ShapeFactory shapes)
+        public void Initialize(ShapeFactory shapes,BurstStyle style)
         {
             this.shapes=shapes;
-            for(int i=0;i<PoolSize;i++)
+            this.style=style;
+            chips=new Chip[style.PoolSize];
+            for(int i=0;i<chips.Length;i++)
             {
-                var body=shapes.Detail(shapes.Gem,transform,Vector3.zero,Vector3.one*Size,"#FFFFFF");
+                var body=shapes.Detail(shapes.Gem,transform,Vector3.zero,Vector3.one*style.Size,"#FFFFFF");
                 body.name="Chip";
                 body.gameObject.SetActive(false);
-                chips[i]=new Chip{Body=body,Renderer=body.GetComponent<MeshRenderer>(),Age=LifeSeconds};
+                chips[i]=new Chip{Body=body,Renderer=body.GetComponent<MeshRenderer>(),Age=style.LifeSeconds};
             }
             enabled=false;
         }
@@ -44,16 +68,16 @@ namespace Wildhaven
             for(int i=0;i<count;i++)
             {
                 ref Chip chip=ref chips[next];
-                next=(next+1)%PoolSize;
-                if(chip.Age>=LifeSeconds)alive++;
+                next=(next+1)%chips.Length;
+                if(chip.Age>=style.LifeSeconds)alive++;
 
                 Vector3 scatter=Random.insideUnitSphere+direction.normalized*.6f+Vector3.up*.4f;
-                chip.Velocity=scatter.normalized*Random.Range(MinSpeed,MaxSpeed)+Vector3.up*UpwardBias;
+                chip.Velocity=scatter.normalized*Random.Range(style.MinSpeed,style.MaxSpeed)+Vector3.up*style.UpwardBias;
                 chip.SpinAxis=Random.onUnitSphere;
                 chip.Age=0;
                 chip.Renderer.sharedMaterial=material;
-                chip.Body.position=position+Random.insideUnitSphere*.15f;
-                chip.Body.localScale=Vector3.one*Size;
+                chip.Body.position=position+Random.insideUnitSphere*style.Size;
+                chip.Body.localScale=Vector3.one*style.Size;
                 chip.Body.gameObject.SetActive(true);
             }
             enabled=true;
@@ -63,22 +87,22 @@ namespace Wildhaven
         void Update()
         {
             float deltaTime=Time.deltaTime;
-            for(int i=0;i<PoolSize;i++)
+            for(int i=0;i<chips.Length;i++)
             {
                 ref Chip chip=ref chips[i];
-                if(chip.Age>=LifeSeconds)continue;
+                if(chip.Age>=style.LifeSeconds)continue;
                 chip.Age+=deltaTime;
-                if(chip.Age>=LifeSeconds)
+                if(chip.Age>=style.LifeSeconds)
                 {
                     chip.Body.gameObject.SetActive(false);
                     alive--;
                     continue;
                 }
-                chip.Velocity+=Vector3.down*Gravity*deltaTime;
+                chip.Velocity+=Vector3.down*style.Gravity*deltaTime;
                 chip.Body.position+=chip.Velocity*deltaTime;
-                chip.Body.Rotate(chip.SpinAxis,SpinDegreesPerSecond*deltaTime,Space.World);
+                chip.Body.Rotate(chip.SpinAxis,style.SpinDegreesPerSecond*deltaTime,Space.World);
                 // Shrink over the last half of the flight instead of vanishing abruptly.
-                chip.Body.localScale=Vector3.one*Size*Mathf.Clamp01(2-2*chip.Age/LifeSeconds);
+                chip.Body.localScale=Vector3.one*style.Size*Mathf.Clamp01(2-2*chip.Age/style.LifeSeconds);
             }
             if(alive<=0)enabled=false;
         }

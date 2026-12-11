@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d74781d56982de48a468e0dda13af78, type: 3}
+  m_Name: SurvivorKit
+  m_EditorClassIdentifier: 
+  body: {fileID: 919132149155446097, guid: 0e75d3a401eb2fb4593cd7b0282735e1, type: 3}
+  hair:
+  - {fileID: 919132149155446097, guid: c494e863ac4f5df4ab8bcf9a9b5831bb, type: 3}
+  - {fileID: 919132149155446097, guid: 28dd26b1767aaf346b1b47d8638a8ade, type: 3}
+  skin: {fileID: 2800000, guid: 50b29046ce5cbc34d8e42190ce34f62c, type: 3}
+  skinNormal: {fileID: 2800000, guid: 6b4fa95a4aac05c44b10d427515131bb, type: 3}
+  skinRoughness: {fileID: 2800000, guid: 5787639cb4755dd4385bb958dba93c2c, type: 3}
+  eyes: {fileID: 2800000, guid: f67199855d1d9eb46b4981ce157b4dca, type: 3}
+  hairColour: {fileID: 2800000, guid: d082eccd75ba4f64abada2b9c4f14d70, type: 3}
+  hairNormal: {fileID: 2800000, guid: 597301e369042524f9fb9c20c619061a, type: 3}
+  motions:
+  - {fileID: 7994627924475153551, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}
+  - {fileID: -7003542030617561338, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}
+  - {fileID: -8815886378510225334, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}
+  - {fileID: -4950333804767787469, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}
+  - {fileID: -1862932125039169580, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}
+  - {fileID: -3659967873887649963, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}
+  - {fileID: 4832780573735333345, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}
+  - {fileID: -2807887025256620907, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}
+  - {fileID: 1705686167135224321, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}
+  - {fileID: -7321412271681594418, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}
+  - {fileID: 2857599376137209812, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}
+  - {fileID: -2328835098782832033, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}
+  - {fileID: 3659977189094709723, guid: 77c8647a00e69ac46937d447fa9dc651, type: 3}

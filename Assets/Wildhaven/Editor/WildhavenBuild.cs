@@ -36,6 +36,7 @@ namespace Wildhaven.Editor
                 if(input!=null){input.intValue=0;serialized.ApplyModifiedPropertiesWithoutUndo();}
             }
             EnsureScene();EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
+            SurvivorKitBuilder.Build();
             AssetDatabase.SaveAssets();
         }
         const string RenderingFolder="Assets/Wildhaven/Rendering";

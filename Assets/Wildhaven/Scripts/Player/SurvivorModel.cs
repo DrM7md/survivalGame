@@ -1,87 +1,115 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Wildhaven
 {
-    /// <summary>The survivor's blocky body and its simple procedural animations.</summary>
-    public sealed class SurvivorModel
+    /// <summary>
+    /// The survivor's body: the rigged man from the character pack with his hair and beard,
+    /// dressed by <see cref="SurvivorLook"/>, animated by <see cref="SurvivorAnimator"/>, with
+    /// the stone tools in his right hand. Leans and bends are laid on top of the animation.
+    /// </summary>
+    public sealed class SurvivorModel : IDisposable
     {
-        const string Shirt="#D18645",Sleeve="#C98142",Skin="#DDB383",Hat="#E1A450",Pack="#955734",Strap="#DEBC89";
-        const string Trousers="#3D4C40",Boot="#494234",Handle="#83603E",Blade="#8E8B80";
-        const float LegSwingDegrees=25,StepBob=.035f,ArmSwingDegrees=65;
-        static readonly Vector3 Shoulder=new Vector3(-.43f,1.33f,0);
+        const string BodyRenderer="SuperHero_Male",EyesRenderer="Eyes";
 
-        readonly ShapeFactory shapes;
-        readonly Transform root,arm;
-        readonly GameObject tool;
-        readonly Transform[] legs=new Transform[2];
+        readonly Transform pivot,body;
+        readonly Transform spine,chest;
+        readonly SurvivorLook look;
+        float bend;
 
-        public SurvivorModel(ShapeFactory shapes,Transform parent)
+        public SurvivorAnimator Animation {get;}
+        public HandTools Tools {get;}
+        public Transform LeftFoot {get;}
+        public Transform RightFoot {get;}
+
+        public SurvivorModel(ShapeFactory shapes,Transform parent,bool mobile)
         {
-            this.shapes=shapes;
-            root=new GameObject("Survivor model").transform;
-            root.SetParent(parent,false);
-            Cube(root,new Vector3(0,1.04f,0),new Vector3(.62f,.8f,.4f),Shirt);
-            shapes.Primitive(PrimitiveType.Cylinder,root,new Vector3(0,1.68f,0),new Vector3(.45f,.2f,.45f),Skin);
-            shapes.Primitive(PrimitiveType.Cylinder,root,new Vector3(0,1.91f,0),new Vector3(.56f,.08f,.56f),Hat);
-            Cube(root,new Vector3(0,1.87f,.22f),new Vector3(.5f,.055f,.35f),Hat);
-            Cube(root,new Vector3(0,1.12f,-.33f),new Vector3(.54f,.65f,.3f),Pack);
-            Cube(root,new Vector3(0,1.18f,-.49f),new Vector3(.42f,.08f,.04f),Strap);
+            var kit=SurvivorKit.Load();
+            pivot=new GameObject("Survivor model").transform;
+            pivot.SetParent(parent,false);
+            body=UnityEngine.Object.Instantiate(kit.Body,pivot,false).transform;
+            body.name="Body";
+            look=new SurvivorLook(kit,mobile);
 
-            for(int i=0;i<legs.Length;i++)
+            var bones=new Dictionary<string,Transform>();
+            foreach(var bone in body.GetComponentsInChildren<Transform>(true))bones[bone.name]=bone;
+            foreach(var renderer in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))Dress(renderer,mobile);
+            foreach(var piece in kit.Hair)Attach(piece,bones,mobile);
+
+            var animator=body.GetComponent<Animator>();
+            if(animator==null)animator=body.gameObject.AddComponent<Animator>();
+            animator.runtimeAnimatorController=null;
+            animator.applyRootMotion=false;
+            animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+            spine=animator.GetBoneTransform(HumanBodyBones.Spine);
+            chest=animator.GetBoneTransform(HumanBodyBones.Chest);
+            LeftFoot=animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            RightFoot=animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            Tools=new HandTools(shapes,animator,pivot);
+            Animation=new SurvivorAnimator(animator,kit);
+        }
+
+        /// <summary>Tilts the whole body: sideways into a turn, forwards when speeding up (degrees).</summary>
+        public void Lean(float sideways,float forwards)
+        {
+            pivot.localRotation=Quaternion.Euler(forwards,0,-sideways);
+        }
+
+        /// <summary>Bends forward at the waist by this much (degrees), on top of the animation.</summary>
+        public void Bend(float degrees){bend=degrees;}
+
+        /// <summary>Call after the animation has posed the body for the frame.</summary>
+        public void ApplyBend()
+        {
+            if(Mathf.Abs(bend)<.01f)return;
+            // Shared between the lower and upper spine so the back curves instead of folding.
+            Vector3 axis=pivot.right;
+            if(spine!=null)spine.rotation=Quaternion.AngleAxis(bend*.5f,axis)*spine.rotation;
+            if(chest!=null)chest.rotation=Quaternion.AngleAxis(bend*.5f,axis)*chest.rotation;
+        }
+
+        public void Dispose()
+        {
+            Animation.Dispose();
+            look.Dispose();
+            Tools.Dispose();
+        }
+
+        void Dress(SkinnedMeshRenderer renderer,bool mobile)
+        {
+            bool skin=renderer.name==BodyRenderer,eyes=renderer.name==EyesRenderer;
+            var material=skin?look.Body:eyes?look.Eyes:look.HairMaterial;
+            var materials=new Material[renderer.sharedMesh.subMeshCount];
+            for(int i=0;i<materials.Length;i++)materials[i]=material;
+            renderer.sharedMaterials=materials;
+            renderer.quality=mobile?SkinQuality.Bone2:SkinQuality.Bone4;
+            renderer.updateWhenOffscreen=false;
+            // Only the body is big enough to cast a shadow worth drawing.
+            renderer.shadowCastingMode=skin?ShadowCastingMode.On:ShadowCastingMode.Off;
+            renderer.lightProbeUsage=LightProbeUsage.Off;
+            renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
+        }
+
+        // A hair piece comes with its own copy of the skeleton; it is moved onto the body and
+        // bound to the body's bones of the same names, then the copy is thrown away.
+        void Attach(GameObject piece,Dictionary<string,Transform> bones,bool mobile)
+        {
+            var copy=UnityEngine.Object.Instantiate(piece);
+            foreach(var renderer in copy.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                float side=i==0?-1:1;
-                var leg=new GameObject("Leg").transform;
-                leg.SetParent(root,false);
-                leg.localPosition=new Vector3(side*.19f,.62f,0);
-                legs[i]=leg;
-                Cube(leg,new Vector3(0,-.24f,0),new Vector3(.24f,.5f,.25f),Trousers);
-                Cube(leg,new Vector3(0,-.53f,.08f),new Vector3(.26f,.17f,.39f),Boot);
+                var mapped=new Transform[renderer.bones.Length];
+                for(int i=0;i<mapped.Length;i++)
+                    if(renderer.bones[i]!=null)bones.TryGetValue(renderer.bones[i].name,out mapped[i]);
+                Transform root=null;
+                if(renderer.rootBone!=null)bones.TryGetValue(renderer.rootBone.name,out root);
+                renderer.transform.SetParent(body,false);
+                renderer.bones=mapped;
+                renderer.rootBone=root;
+                Dress(renderer,mobile);
             }
-            Cube(root,new Vector3(.43f,1.03f,0),new Vector3(.2f,.65f,.23f),Sleeve);
-
-            // The working arm turns at the shoulder, and the stone tool, once made, swings with it.
-            arm=new GameObject("Working arm").transform;
-            arm.SetParent(root,false);
-            arm.localPosition=Shoulder;
-            Cube(arm,new Vector3(0,-.3f,0),new Vector3(.2f,.65f,.23f),Sleeve);
-            tool=new GameObject("Stone tool");
-            tool.transform.SetParent(arm,false);
-            tool.transform.localPosition=new Vector3(-.09f,-.47f,.23f);
-            Cube(tool.transform,Vector3.zero,new Vector3(.07f,.72f,.07f),Handle);
-            Cube(tool.transform,new Vector3(-.12f,.27f,0),new Vector3(.32f,.2f,.1f),Blade);
-            tool.SetActive(false);
-        }
-
-        /// <summary>Shows or hides the stone tool in the survivor's hand.</summary>
-        public void ShowTool(bool held)
-        {
-            if(tool.activeSelf!=held)tool.SetActive(held);
-        }
-
-        /// <summary>Poses the legs for a point in the walk cycle (radians).</summary>
-        public void Walk(float phase)
-        {
-            float swing=Mathf.Sin(phase)*LegSwingDegrees;
-            legs[0].localRotation=Quaternion.Euler(swing,0,0);
-            legs[1].localRotation=Quaternion.Euler(-swing,0,0);
-            root.localPosition=Vector3.up*(Mathf.Abs(Mathf.Sin(phase))*StepBob);
-        }
-
-        public void Stand()
-        {
-            legs[0].localRotation=legs[1].localRotation=Quaternion.identity;
-            root.localPosition=Vector3.zero;
-        }
-
-        /// <summary>Poses the working arm; progress runs from 1 (swing started) down to 0 (at rest).</summary>
-        public void Swing(float progress)
-        {
-            arm.localRotation=Quaternion.Euler(-Mathf.Sin(progress*Mathf.PI)*ArmSwingDegrees,0,0);
-        }
-
-        void Cube(Transform parent,Vector3 position,Vector3 scale,string color)
-        {
-            shapes.Primitive(PrimitiveType.Cube,parent,position,scale,color);
+            UnityEngine.Object.Destroy(copy);
         }
     }
 }

@@ -299,6 +299,35 @@ var carried=new SurvivalRules(SaveMigration.FromV2(parsed));
 Check(refused&&carried.Capture(1,2,3).version==SaveData.CurrentVersion&&carried.Health==77&&carried.Bag.Count(Item.Wood)==12&&carried.Bag.Count(Item.Fibre)==7&&carried.Structures.Count==2&&carried.IsUsedUp(4,NodeKind.Pine)&&carried.HasFire&&carried.Reached(QuestStep.Fire)&&!carried.Reached(QuestStep.Tool),"A version-2 save is carried over whole: bag, pieces, used-up nodes, and its quest steps worked out afresh");
 Check(!carried.Structures[0].open&&carried.Structures[0].items!=null&&carried.TryCraft(CraftCatalog.Get(Item.Rope))==CraftOutcome.Made,"What a version-2 save never had starts shut, empty and usable");}
 
+// ---------- Moving and striking ----------
+{var still=Gait.Mix(0);var stroll=Gait.Mix(1.1f);var pace=Gait.Mix(Locomotion.WalkSpeed);var dash=Gait.Mix(Locomotion.RunSpeed);
+Check(still.Idle==1&&still.Moving==0&&still.CycleRate==0,"Standing still shows only the idle");
+Check(stroll.Walk==1&&pace.Jog==1&&dash.Sprint==1,"Strolling walks, the normal pace jogs and sprinting sprints");
+bool sums=true;for(float s=0;s<=7;s+=.1f){var m=Gait.Mix(s);sums&=MathF.Abs(m.Idle+m.Walk+m.Jog+m.Sprint-1)<.001f;}
+Check(sums,"The gait weights always add up to one");
+Check(Near(pace.CycleRate*Gait.JogStride,Locomotion.WalkSpeed)&&Near(dash.CycleRate*Gait.SprintStride,Locomotion.RunSpeed)&&Near(stroll.CycleRate*Gait.WalkStride,1.1f),"Each cycle plays just fast enough for its stride to cover the ground moved, so feet do not slide");
+var blend=Gait.Mix(2.2f);Check(blend.Walk>0&&blend.Jog>0&&blend.Idle==0,"Between walking and jogging both cycles blend");}
+Check(Gait.Footfall(.9f,.1f)==1&&Gait.Footfall(.4f,.6f)==2&&Gait.Footfall(.1f,.4f)==0&&Gait.Footfall(.04f,.05f)==0,"Footfalls are found where the cycle passes each foot's landing, across the wrap too");
+{float speed=0,time=0;while(speed<Locomotion.WalkSpeed-.001f&&time<2){speed=Locomotion.NextSpeed(speed,Locomotion.WalkSpeed,.02f,true);time+=.02f;}
+float half=0,t2=0;while(half<Locomotion.WalkSpeed/2){half=Locomotion.NextSpeed(half,Locomotion.WalkSpeed,.02f,true);t2+=.02f;}
+Check(time>.12f&&time<.4f&&t2<time/2.5f,"Getting up to pace is quick, with most of it in the first moments");
+Check(Locomotion.NextSpeed(Locomotion.WalkSpeed,Locomotion.WalkSpeed,.02f,true)==Locomotion.WalkSpeed&&Locomotion.NextSpeed(3.9f,Locomotion.WalkSpeed,1,true)==Locomotion.WalkSpeed&&Locomotion.NextSpeed(.1f,0,1,true)==0,"Speed settles exactly on the wanted pace without overshooting");
+float fromRun=Locomotion.RunSpeed-Locomotion.NextSpeed(Locomotion.RunSpeed,0,.02f,true),fromWalk=1.5f-Locomotion.NextSpeed(1.5f,0,.02f,true);
+Check(fromRun>fromWalk,"A sprint is braked harder than a stroll");
+Check(Locomotion.NextSpeed(0,Locomotion.WalkSpeed,.1f,false)<Locomotion.NextSpeed(0,Locomotion.WalkSpeed,.1f,true),"There is little control in the air");}
+foreach(StrikeStyle style in Enum.GetValues(typeof(StrikeStyle))){var p=Strikes.Profile(style);Check(p.Impact>0&&p.Impact<p.Recover&&p.Recover<=p.Length&&p.Impact<.35f,"A "+style+" lands soon after the click and before the arm comes back");}
+Check(Strikes.Choose(NodeKind.Pine,true,true,HeldTool.Pick,0)==StrikeStyle.Chop&&Strikes.Choose(NodeKind.Rock,true,true,HeldTool.Axe,0)==StrikeStyle.Hew&&Strikes.Choose(NodeKind.BerryBush,true,true,HeldTool.Axe,0)==StrikeStyle.Pluck,"Trees are chopped with the axe, rocks hewn with the pick and bushes picked by hand");
+Check(Strikes.Choose(NodeKind.Palm,false,true,HeldTool.Pick,0)==StrikeStyle.Jab&&Strikes.Choose(NodeKind.Palm,false,true,HeldTool.Pick,1)==StrikeStyle.Cross&&Strikes.Choose(NodeKind.Rock,true,false,HeldTool.Axe,2)==StrikeStyle.Jab,"Without the right tool the survivor punches, left and right in turn");
+Check(Strikes.Choose(null,true,true,HeldTool.Pick,0)==StrikeStyle.Hew&&Strikes.Choose(null,false,false,HeldTool.None,1)==StrikeStyle.Cross,"A swing at nothing uses the tool in hand");
+Check(Strikes.Holding(StrikeStyle.Chop,HeldTool.Pick,true,true)==HeldTool.Axe&&Strikes.Holding(StrikeStyle.Pluck,HeldTool.Axe,true,true)==HeldTool.None&&Strikes.Holding(null,HeldTool.Pick,true,true)==HeldTool.Pick&&Strikes.Holding(null,HeldTool.Pick,true,false)==HeldTool.Axe&&Strikes.Holding(null,HeldTool.None,false,false)==HeldTool.None,"The hand holds the tool of the swing, else the last one used that is still in the bag");
+{var swings=new SwingCycle();var chop=Strikes.Profile(StrikeStyle.Chop);
+Check(swings.Ask(0),"The first swing starts at once");swings.Begin(StrikeStyle.Chop,0);
+Check(!swings.Lands(chop.Impact-.01f)&&swings.Lands(chop.Impact)&&!swings.Lands(chop.Impact+.01f),"The blow lands once, at the moment of impact, not on the click");
+Check(!swings.Ask(chop.Impact+.01f)&&!swings.QueuedReady(chop.Recover-.01f)&&swings.QueuedReady(chop.Recover),"A click during the swing is queued and starts when the arm comes back, not sooner");
+swings.Begin(StrikeStyle.Chop,chop.Recover);int blows=0;for(float t=chop.Recover;t<chop.Recover+3;t+=.01f){if(swings.Lands(t))blows++;if(swings.Ask(t))swings.Begin(StrikeStyle.Chop,t);}
+Check(blows>=4&&blows<=6,"Holding the button swings at the animation's pace: "+blows+" blows in three seconds");
+swings.Begin(StrikeStyle.Jab,10);swings.Ask(10.05f);swings.Cancel();Check(!swings.Lands(11)&&!swings.QueuedReady(11),"Cancelling forgets the queued swing and the blow not yet landed");}
+
 // ---------- Controls ----------
 Check(Controls.Conflicts().Count==0,"No key has two meanings in one mode "+string.Join("; ",Controls.Conflicts()));
 foreach(GameAction action in Enum.GetValues(typeof(GameAction)))Check(Controls.Get(action).Keys.Length>0&&Controls.Get(action).Modes!=0,"Action has a key: "+action);

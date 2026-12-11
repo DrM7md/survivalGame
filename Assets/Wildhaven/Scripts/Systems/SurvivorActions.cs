@@ -10,14 +10,16 @@ namespace Wildhaven
     /// gather from it, use a door, a crate or a bed, eat, make things by hand and move them in
     /// and out of crates. Each action asks <see cref="SurvivalRules"/> first, then updates the
     /// world, sound and HUD. Building is the business of <see cref="BuildMode"/>.
+    /// A strike is a swing (<see cref="SwingCycle"/>): the blow, and everything it does to the
+    /// world, lands at the swing's moment of impact, not on the click.
     /// </summary>
     public sealed class SurvivorActions
     {
+        // Using a door, crate or bed cannot be repeated faster than this.
         const float CooldownSeconds=.4f;
-        // The blow lands when the axe reaches the bottom of its swing, not on the click.
-        const float ImpactDelaySeconds=.125f;
-        const float HitShake=.06f,FellShake=.16f;
         const int HitChips=7,FellChips=18;
+        // How fast the gestures of using something and of making something by hand play.
+        const float UseGestureSpeed=1.6f,CraftGestureSpeed=2.2f;
         // The marker floats this far in front of the surface so it is never buried in it.
         const float MarkerStandOff=.45f;
         // How close the survivor must be to a door, a crate or a bed to use it.
@@ -31,26 +33,32 @@ namespace Wildhaven
         readonly GameHud hud;
         readonly ForestAudio audio;
         readonly Action onProgress;
-        readonly Action<float> shakeView;
+        readonly ImpactFeel feel;
         readonly Action<int> openCrate;
         readonly BuildProbe probe;
         readonly List<ItemAmount> gained=new List<ItemAmount>();
+        readonly SwingCycle swings=new SwingCycle();
         ResourceNode struck;
         StructurePiece usable;
         Vector3 aimPoint,strikePoint;
-        float readyAt,impactAt;
+        float readyAt;
+        int swingCount;
+        HeldTool lastTool;
 
         /// <summary>The resource under the crosshair and within reach, or null.</summary>
         public ResourceNode Target {get;private set;}
         /// <summary>Something under the crosshair can be struck or used.</summary>
         public bool OnTarget=>Target!=null||usable!=null;
 
+        /// <summary>Share of the normal walking pace allowed right now: less while swinging.</summary>
+        public float Pace=>swings.Swinging(Time.time)?Locomotion.SwingPace:1;
+
         /// <param name="onProgress">Called after any action that changed the game, so it can be saved.</param>
-        /// <param name="shakeView">Jolts the camera by the given strength.</param>
+        /// <param name="feel">The jolt and hit-stop of a blow landing.</param>
         /// <param name="openCrate">Shows what the crate with this id holds.</param>
-        public SurvivorActions(SurvivalRules rules,IslandWorld world,SurvivorPawn survivor,BuildProbe probe,GameHud hud,ForestAudio audio,Action onProgress,Action<float> shakeView,Action<int> openCrate)
+        public SurvivorActions(SurvivalRules rules,IslandWorld world,SurvivorPawn survivor,BuildProbe probe,GameHud hud,ForestAudio audio,Action onProgress,ImpactFeel feel,Action<int> openCrate)
         {
-            this.shakeView=shakeView;
+            this.feel=feel;
             this.openCrate=openCrate;
             this.rules=rules;
             this.world=world;
@@ -59,13 +67,15 @@ namespace Wildhaven
             this.audio=audio;
             this.onProgress=onProgress;
             this.probe=probe;
-            ShowTool();
+            UpdateHands();
         }
 
         Vector3 Position=>survivor.transform.position;
         bool Warm=>rules.WarmAt(Position.x,Position.z);
+        bool HasAxe=>rules.Bag.Count(Item.StoneAxe)>0;
+        bool HasPick=>rules.Bag.Count(Item.StonePick)>0;
 
-        /// <summary>Call every frame: tracks what the crosshair is on and lands pending blows.</summary>
+        /// <summary>Call every frame: tracks what the crosshair is on, starts queued swings and lands blows.</summary>
         public void Tick(Ray view)
         {
             Target=world.Nodes.Aimed(view,Position);
@@ -77,18 +87,20 @@ namespace Wildhaven
                 world.Marker.Show(aimPoint-view.direction*MarkerStandOff);
             }
 
-            if(struck==null||Time.time<impactAt)return;
-            var node=struck;
-            struck=null;
-            if(Harvest(node))Commit();
+            float now=Time.time;
+            if(swings.QueuedReady(now))Swing();
+            if(swings.Lands(now))Blow();
+            if(!swings.Swinging(now))UpdateHands();
         }
 
-        /// <summary>Stops tracking, for while the survivor is busy building.</summary>
+        /// <summary>Stops tracking, for while the survivor is busy building or in a panel.</summary>
         public void Rest()
         {
             Target=null;
             usable=null;
             world.Marker.Hide();
+            swings.Cancel();
+            struck=null;
         }
 
         /// <summary>Uses the door, crate or bed the crosshair is on.</summary>
@@ -96,24 +108,20 @@ namespace Wildhaven
         {
             if(usable==null||!Ready())return;
             var definition=PieceCatalog.Get(usable.Kind);
+            survivor.Gesture(SurvivorMotion.Interact,UseGestureSpeed);
             if(definition.Sleepable)Sleep();
             else if(definition.Opens)ToggleDoor(usable);
             else if(definition.Stores)openCrate(usable.Id);
         }
 
         /// <summary>
-        /// Strikes at what the crosshair is on. Held input is fine: a short cooldown paces repeats.
-        /// The arm swings whether or not anything is there; only a swing at a target lands a blow.
+        /// Strikes at what the crosshair is on. Held input is fine: the swings themselves pace the
+        /// repeats, and a click during a swing queues the next one. The arm swings whether or not
+        /// anything is there; only a swing at a target lands a blow.
         /// </summary>
         public void Strike()
         {
-            if(!Ready())return;
-            survivor.Swing();
-            if(Target==null)return;
-            survivor.Face(Target.transform.position);
-            struck=Target;
-            strikePoint=aimPoint;
-            impactAt=Time.time+ImpactDelaySeconds;
+            if(swings.Ask(Time.time))Swing();
         }
 
         public void Eat()
@@ -146,6 +154,7 @@ namespace Wildhaven
                 case CraftOutcome.Refused: return;
             }
             audio.Build();
+            survivor.Gesture(SurvivorMotion.Kneel,CraftGestureSpeed);
             hud.Toast(Loc.Format(TextId.Crafted,Loc.Get(ResourceTexts.Name(recipe.Result))));
             Commit();
         }
@@ -188,6 +197,36 @@ namespace Wildhaven
             return true;
         }
 
+        // ---------- Swings ----------
+
+        // Begins a swing at whatever the crosshair is on now: the kind of swing suits the target
+        // and the tools in the bag, and the tool for it goes into the hand.
+        void Swing()
+        {
+            float now=Time.time;
+            NodeKind? kind=Target!=null?Target.Kind:(NodeKind?)null;
+            StrikeStyle style=Strikes.Choose(kind,HasAxe,HasPick,lastTool,swingCount++);
+            swings.Begin(style,now);
+            struck=Target;
+            strikePoint=aimPoint;
+            HeldTool tool=Strikes.Holding(style,lastTool,HasAxe,HasPick);
+            if(tool!=HeldTool.None)lastTool=tool;
+            survivor.Hold(tool);
+            survivor.Swing(style,struck!=null?strikePoint:(Vector3?)null);
+            audio.Swing(tool!=HeldTool.None);
+        }
+
+        // The swing's moment of impact: the blow lands on what was aimed at when it began.
+        void Blow()
+        {
+            var node=struck;
+            struck=null;
+            if(node==null)return;
+            if(Harvest(node))Commit();
+        }
+
+        bool BareHanded=>swings.Style!=StrikeStyle.Chop&&swings.Style!=StrikeStyle.Hew;
+
         // ---------- The actions. Each returns true when the game state changed. ----------
 
         bool Harvest(ResourceNode node)
@@ -195,11 +234,14 @@ namespace Wildhaven
             if(!node.Available)return false;
             gained.Clear();
             HarvestOutcome outcome=rules.TryHarvest(node.Id,node.Kind,gained);
-            switch(outcome)
+            if(outcome==HarvestOutcome.Tired||outcome==HarvestOutcome.BagFull||outcome==HarvestOutcome.Refused)
             {
-                case HarvestOutcome.Tired: return Refuse(TextId.Rest);
-                case HarvestOutcome.BagFull: return Refuse(TextId.BagFull);
-                case HarvestOutcome.Refused: return false;
+                // The blow still lands, it just gathers nothing.
+                audio.Impact(node.Kind,BareHanded);
+                feel.Glance();
+                if(outcome==HarvestOutcome.Tired)return Refuse(TextId.Rest);
+                if(outcome==HarvestOutcome.BagFull)return Refuse(TextId.BagFull);
+                return false;
             }
 
             bool usedUp=outcome==HarvestOutcome.UsedUp;
@@ -207,9 +249,9 @@ namespace Wildhaven
             world.Chips.Emit(strikePoint,-blowDirection,node.ChipColor,usedUp?FellChips:HitChips);
             if(usedUp)node.PlayDepleted(Position);
             else node.PlayHit(Position);
-            audio.Chop();
+            audio.Impact(node.Kind,BareHanded);
             if(usedUp)audio.Fall();
-            shakeView(usedUp?FellShake:HitShake);
+            feel.Hit(usedUp);
             hud.Toast(ResourceTexts.List(gained,"+"));
             return true;
         }
@@ -251,17 +293,19 @@ namespace Wildhaven
             return (piece.Centre-Position).sqrMagnitude<=UseReach*UseReach?piece:null;
         }
 
-        // The stone tool is in the survivor's hand from the moment one is in the bag.
-        void ShowTool()
+        // Between swings the hand holds the tool last used, or the first one made.
+        void UpdateHands()
         {
-            survivor.ShowTool(rules.Bag.Count(Item.StoneAxe)>0||rules.Bag.Count(Item.StonePick)>0);
+            HeldTool tool=Strikes.Holding(null,lastTool,HasAxe,HasPick);
+            lastTool=tool;
+            survivor.Hold(tool);
         }
 
         bool Refuse(TextId reason){hud.Toast(reason);return false;}
 
         void Commit()
         {
-            ShowTool();
+            if(!swings.Swinging(Time.time))UpdateHands();
             hud.Refresh(rules);
             onProgress?.Invoke();
         }

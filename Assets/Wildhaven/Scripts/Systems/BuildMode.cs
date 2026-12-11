@@ -47,6 +47,9 @@ namespace Wildhaven
         public PieceKind Selected {get;private set;}
 
         /// <param name="onProgress">Called after anything was built or dismantled, so it can be saved.</param>
+        /// <summary>A piece was built or taken down, for the survivor to gesture at it.</summary>
+        public event Action Worked;
+
         public BuildMode(SurvivalRules rules,IslandWorld world,Transform survivor,BuildProbe probe,GameHud hud,ForestAudio audio,Action onProgress)
         {
             this.rules=rules;
@@ -175,6 +178,7 @@ namespace Wildhaven
             world.Chips.Emit(piece.Centre,Vector3.up,ChipColor,PlaceChips);
             audio.Build();
             hud.Toast(Loc.Format(TextId.Built,Loc.Get(BuildTexts.Name(Selected))));
+            Worked?.Invoke();
             Commit();
         }
 
@@ -195,6 +199,7 @@ namespace Wildhaven
             aimed=null;
             audio.Build();
             hud.Toast(Loc.Format(TextId.Dismantled,Loc.Get(BuildTexts.Name(kind)),ResourceTexts.List(returned)));
+            Worked?.Invoke();
             Commit();
         }
 

@@ -12,6 +12,8 @@ namespace Wildhaven
     {
         const string NewJourneyKey="Wildhaven.NewJourney";
         const float HudRefreshSeconds=.15f;
+        // How fast the survivor's gesture plays when he builds or takes down a piece.
+        const float BuildGestureSpeed=1.8f;
 
         SurvivalRules rules;
         IslandWorld world;
@@ -23,6 +25,7 @@ namespace Wildhaven
         SurvivorActions actions;
         BuildMode build;
         AutoSaver saver;
+        ImpactFeel feel;
         readonly SurvivorInput input=new SurvivorInput();
 
         bool paused=true,muted,wonAnnounced;
@@ -125,14 +128,18 @@ namespace Wildhaven
             lighting.Apply(rules.Minutes);
             sound=gameObject.AddComponent<ForestAudio>();
             sound.Initialize();
+            feel=new ImpactFeel(orbit);
+            // Lives on through the survivor's events it listens to.
+            new Footfalls(survivor,sound,world.Dust);
 
             // The HUD and the actions refer to each other, so the HUD is created first and
             // initialised once the actions exist.
             hud=new GameObject("HUD").AddComponent<GameHud>();
             saver=new AutoSaver(store,rules,survivor.transform,()=>hud.Toast(TextId.SaveFailed));
             var probe=new BuildProbe(survivor.transform);
-            actions=new SurvivorActions(rules,world,survivor,probe,hud,sound,saver.SaveNow,orbit.Shake,crate=>hud.Panel.OpenCrate(crate));
+            actions=new SurvivorActions(rules,world,survivor,probe,hud,sound,saver.SaveNow,feel,crate=>hud.Panel.OpenCrate(crate));
             build=new BuildMode(rules,world,survivor.transform,probe,hud,sound,saver.SaveNow);
+            build.Worked+=()=>survivor.Gesture(SurvivorMotion.Interact,BuildGestureSpeed);
             hud.Initialize(this);
 
             if(!string.IsNullOrEmpty(store.Warning))hud.Toast(TextId.SaveRecovered);
@@ -161,6 +168,8 @@ namespace Wildhaven
 
         void Update()
         {
+            // A hit-stop always ends, even if the game was paused during it.
+            feel.Tick();
             input.Read(Playing,Mode);
             LockCursor(Playing&&Mode!=InputMode.Panel);
             if(input.Pause&&HasStarted)TogglePause();
@@ -169,7 +178,8 @@ namespace Wildhaven
             // An open panel has the keys: the survivor stands still while it is up.
             float deltaTime=Time.deltaTime;
             orbit.Look(input.Look,input.Zoom);
-            bool running=survivor.Step(input.Move,orbit.Yaw,input.Sprint&&rules.CanSprint,input.Jump,deltaTime);
+            bool running=survivor.Step(input.Move,orbit.Yaw,input.Sprint&&rules.CanSprint,input.Jump,actions.Pace,deltaTime);
+            orbit.Stride(survivor.SprintShare,survivor.StridePhase);
 
             Vector3 position=survivor.transform.position;
             bool warm=rules.WarmAt(position.x,position.z);
